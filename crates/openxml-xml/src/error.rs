@@ -28,6 +28,9 @@ pub enum Error {
     },
     /// The element nesting exceeds [`crate::MAX_DEPTH`].
     TooDeep,
+    /// Markup-compatibility processing left more than one root element
+    /// (see [`crate::mce::process_xml`]).
+    MultipleRootElements,
 }
 
 impl fmt::Display for Error {
@@ -44,6 +47,7 @@ impl fmt::Display for Error {
                 write!(f, "invalid value {value:?} for {name}")
             }
             Error::TooDeep => write!(f, "element nesting is too deep"),
+            Error::MultipleRootElements => write!(f, "the XML document has more than one root element"),
         }
     }
 }

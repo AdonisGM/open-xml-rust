@@ -2,7 +2,7 @@
 
 use openxml_core::{FontSize, Length};
 use openxml_schema::{dml, pml};
-use openxml_xml::{Ns, RawElement, XmlReader};
+use openxml_xml::{Ns, RawElement, XmlReader, mce};
 
 use crate::table;
 use crate::text::{self, Alignment, Rgb};
@@ -304,15 +304,18 @@ fn reparse_choice(raw: &RawElement) -> Option<pml::CT_GroupShape_Choice> {
     pml::CT_GroupShape_Choice::read_choice(&mut r, &tag).ok()
 }
 
-/// The shapes offered by an `mc:AlternateContent` element: the fallback when
-/// present, otherwise the first choice.
+/// The shapes offered by an `mc:AlternateContent` element: the branch an
+/// ECMA-376 consumer selects (ECMA-376 Part 3 §9.3), otherwise the first
+/// choice so that the content is still described. Prefixes of `Requires`
+/// are resolved from declarations on the wrapper and its branches; one
+/// declared only on the slide root counts as not understood, which selects
+/// the fallback as before.
 pub(crate) fn alternate_content_shapes(raw: &RawElement) -> Vec<pml::CT_GroupShape_Choice> {
     if !raw.name.is(Ns::MC, "AlternateContent") {
         return Vec::new();
     }
-    let branch = raw
-        .child(Ns::MC, "Fallback")
-        .or_else(|| raw.child(Ns::MC, "Choice"));
+    let branch =
+        mce::selected_branch(raw, mce::Config::ecma376_shared(), &[]).or_else(|| raw.child(Ns::MC, "Choice"));
     branch
         .map(|b| {
             b.elements()
@@ -994,5 +997,30 @@ mod tests {
             describe(&pml::CT_GroupShape_Choice::Other(Box::new(other))).kind,
             ShapeKind::Other
         );
+    }
+
+    #[test]
+    fn alternate_content_with_an_ecma_requirement_selects_the_choice() {
+        // PowerPoint writes OLE objects as a Choice requiring VML (declared on
+        // the Choice) with a picture as fallback; an ECMA-376 consumer
+        // understands VML and takes the Choice (ECMA-376 Part 3 §9.3).
+        let ac = |requires_uri: &str| {
+            RawElement::parse(&format!(
+                concat!(
+                    r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
+                    r#"xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" "#,
+                    r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">"#,
+                    r#"<mc:Choice xmlns:v="{}" Requires="v"><p:sp><p:nvSpPr><p:cNvPr id="5" name="choice"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>"#,
+                    r#"<p:spPr/></p:sp></mc:Choice>"#,
+                    r#"<mc:Fallback><p:sp><p:nvSpPr><p:cNvPr id="5" name="fallback"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>"#,
+                    r#"<p:spPr/></p:sp></mc:Fallback></mc:AlternateContent>"#
+                ),
+                requires_uri
+            ))
+            .unwrap()
+        };
+        let name = |raw: RawElement| describe(&pml::CT_GroupShape_Choice::Other(Box::new(raw))).name;
+        assert_eq!(name(ac("urn:schemas-microsoft-com:vml")), "choice");
+        assert_eq!(name(ac("urn:not-understood")), "fallback");
     }
 }

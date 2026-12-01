@@ -61,6 +61,25 @@ jobs:
           path: target/coverage.json
           if-no-files-found: ignore
 
+  libreoffice:
+    name: LibreOffice smoke test
+    runs-on: ubuntu-latest
+    # Not verified on a CI runner yet: make it blocking (remove the next line)
+    # after its first green run.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install LibreOffice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
+      - name: Open the example documents
+        run: scripts/smoke-libreoffice.sh
+
   docs:
     name: Documentation site
     runs-on: ubuntu-latest

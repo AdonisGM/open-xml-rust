@@ -8,6 +8,10 @@
 //!                                      and compare; optionally save the re-serialized package
 //! openxml validate <file> [--schemas <dir>]
 //!                                      validate XML parts against the ECMA-376 schemas (xmllint)
+//! openxml compat <file> [--understand <uri>]...
+//!                                      process XML parts as an ECMA-376 consumer that knows no
+//!                                      vendor extension (or the given ones) would, and report
+//!                                      markup-compatibility mismatches (ECMA-376 Part 3)
 //! ```
 
 use std::io::Write as _;
@@ -16,7 +20,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use openxml_opc::{Package, PartName};
 use openxml_xml::compare::{DiffKind, semantic_diff};
-use openxml_xml::{Ns, RawElement, decode_xml_bytes};
+use openxml_xml::{Ns, RawElement, decode_xml_bytes, mce};
 
 /// Prints a line to stdout; exits quietly when the reader has gone away
 /// (e.g. `openxml text big.xlsx | head`).
@@ -37,7 +41,8 @@ const USAGE: &str = "usage:
   openxml cat <file> <part>
   openxml text <file>
   openxml roundtrip <file> [<out>]
-  openxml validate <file> [--schemas <dir>]";
+  openxml validate <file> [--schemas <dir>]
+  openxml compat <file> [--understand <uri>]...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -48,6 +53,13 @@ fn main() -> ExitCode {
         Some("roundtrip") if args.len() == 2 || args.len() == 3 => roundtrip(&args[1], args.get(2)),
         Some("validate") if args.len() == 2 => validate(&args[1], None),
         Some("validate") if args.len() == 4 && args[2] == "--schemas" => validate(&args[1], Some(&args[3])),
+        Some("compat") if args.len() >= 2 => match understood_uris(&args[2..]) {
+            Some(uris) => compat(&args[1], &uris),
+            None => {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        },
         Some("-h" | "--help" | "help") => {
             say!("{USAGE}");
             Ok(true)
@@ -103,6 +115,62 @@ fn info(file: &str) -> CliResult {
         }
     }
     Ok(true)
+}
+
+/// The URIs of `--understand <uri>` pairs; `None` for anything else.
+fn understood_uris(args: &[String]) -> Option<Vec<String>> {
+    let mut uris = Vec::new();
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        match (flag.as_str(), it.next()) {
+            ("--understand", Some(uri)) => uris.push(uri.clone()),
+            _ => return None,
+        }
+    }
+    Some(uris)
+}
+
+fn compat(file: &str, extra: &[String]) -> CliResult {
+    let pkg = Package::open_path(file)?;
+    let mut cfg = mce::Config::ecma376();
+    for uri in extra {
+        cfg = cfg.understand(uri);
+    }
+    let (mut processed, mut skipped, mut mismatches, mut nonconformances) = (0, 0, 0, 0);
+    for (name, part) in pkg.parts() {
+        if !part.content_type().ends_with("xml") {
+            continue;
+        }
+        let Ok(xml) = decode_xml_bytes(part.data()) else {
+            continue;
+        };
+        let root = match RawElement::parse(&xml) {
+            Ok(r) => r,
+            Err(e) => {
+                say!("{name}: not well-formed: {e}");
+                nonconformances += 1;
+                continue;
+            }
+        };
+        // A consumer only opens parts whose root it knows.
+        if !cfg.understands(root.name.uri()) {
+            skipped += 1;
+            continue;
+        }
+        processed += 1;
+        for issue in mce::process(&root, &cfg).issues {
+            match issue.kind {
+                mce::IssueKind::Mismatch => mismatches += 1,
+                mce::IssueKind::Nonconformance => nonconformances += 1,
+            }
+            say!("{name} {issue}");
+        }
+    }
+    say!(
+        "{processed} parts processed, {skipped} parts in other namespaces skipped, \
+         {mismatches} mismatches, {nonconformances} non-conformances"
+    );
+    Ok(mismatches == 0 && nonconformances == 0)
 }
 
 fn short_type(t: &str) -> &str {

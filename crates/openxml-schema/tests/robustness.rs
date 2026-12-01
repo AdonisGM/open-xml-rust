@@ -70,6 +70,7 @@ fn mutated_parts_never_panic() {
     }
     assert!(inputs.len() > 20);
     let (mut ok, mut err) = (0, 0);
+    let cfg = openxml_xml::mce::Config::ecma376();
     for round in 0..2_000 {
         let base = &inputs[round % inputs.len()];
         let bytes = mutate(base, &mut rng);
@@ -86,6 +87,10 @@ fn mutated_parts_never_panic() {
             Some(Err(_)) | None => err += 1,
         }
         let _ = openxml_schema::validate_xml(&text);
+        // Markup-compatibility processing of the same input.
+        if let Ok(out) = openxml_xml::mce::process_xml(&text, &cfg) {
+            assert!(openxml_xml::RawElement::parse(&out.xml).is_ok(), "round {round}");
+        }
     }
     println!("{ok} mutated inputs accepted, {err} rejected");
     assert!(ok > 0 && err > 0);

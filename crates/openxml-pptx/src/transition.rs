@@ -7,7 +7,7 @@
 //! transition is set.
 
 use openxml_schema::pml;
-use openxml_xml::{Ns, RawElement};
+use openxml_xml::{Ns, RawAttribute, RawElement, mce};
 
 use crate::presentation::Presentation;
 use crate::slide::{Slide, SlideMut};
@@ -397,10 +397,13 @@ fn is_transition_alternate(raw: &RawElement) -> bool {
             .any(|branch| branch.elements().any(|e| e.name.is(Ns::P, "transition")))
 }
 
-/// The ECMA `p:transition` of the fallback branch of an alternate content element.
-fn fallback_transition(raw: &RawElement) -> Option<pml::CT_SlideTransition> {
-    let fallback = raw.child(Ns::MC, "Fallback")?;
-    fallback.child(Ns::P, "transition")?.to_typed().ok()
+/// The `p:transition` of the branch of an alternate content element that an
+/// ECMA-376 consumer selects (ECMA-376 Part 3 §9.3): normally the fallback,
+/// since PowerPoint 2010+ effects require `p14`/`p15`. `outer` holds the
+/// namespace declarations of the slide root.
+fn fallback_transition(raw: &RawElement, outer: &[RawAttribute]) -> Option<pml::CT_SlideTransition> {
+    let branch = mce::selected_branch(raw, mce::Config::ecma376_shared(), outer)?;
+    branch.child(Ns::P, "transition")?.to_typed().ok()
 }
 
 impl Slide {
@@ -414,7 +417,7 @@ impl Slide {
             .extra_children
             .iter()
             .filter(|x| is_transition_alternate(&x.element))
-            .find_map(|x| fallback_transition(&x.element))
+            .find_map(|x| fallback_transition(&x.element, &self.data.extra_attrs))
             .map(|t| Transition::from_pml(&t))
     }
 }
@@ -545,8 +548,39 @@ mod tests {
         ))
         .unwrap();
         assert!(is_transition_alternate(&raw));
-        let t = Transition::from_pml(&fallback_transition(&raw).unwrap());
+        let t = Transition::from_pml(&fallback_transition(&raw, &[]).unwrap());
         assert_eq!(t.effect, Some(TransitionEffect::Fade { through_black: false }));
         assert_eq!(t.speed, TransitionSpeed::Slow);
+    }
+
+    #[test]
+    fn alternate_content_choice_with_an_ecma_requirement_is_read() {
+        // ECMA-376 Part 3 §9.3: the first Choice whose namespaces are all
+        // understood wins over the Fallback. Here `Requires` names an
+        // ECMA-376 namespace declared on the slide root (`outer`).
+        let raw = RawElement::parse(concat!(
+            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
+            r#"xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">"#,
+            r#"<mc:Choice Requires="a"><p:transition><p:push dir="u"/></p:transition></mc:Choice>"#,
+            r#"<mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"#
+        ))
+        .unwrap();
+        let root = [RawAttribute::namespace_declaration(
+            "a",
+            "http://schemas.openxmlformats.org/drawingml/2006/main",
+        )];
+        let t = Transition::from_pml(&fallback_transition(&raw, &root).unwrap());
+        assert_eq!(t.effect, Some(TransitionEffect::Push(SideDirection::Up)));
+        // Without the root declaration the prefix is not understood.
+        let t = Transition::from_pml(&fallback_transition(&raw, &[]).unwrap());
+        assert_eq!(t.effect, Some(TransitionEffect::Fade { through_black: false }));
+        // No branch selected: no transition.
+        let none = RawElement::parse(concat!(
+            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
+            r#"xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">"#,
+            r#"<mc:Choice Requires="p14"><p:transition><p:fade/></p:transition></mc:Choice></mc:AlternateContent>"#
+        ))
+        .unwrap();
+        assert!(fallback_transition(&none, &root).is_none());
     }
 }

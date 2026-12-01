@@ -63,6 +63,25 @@ runs in parallel and does not wait for track B.
 
 Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 
+## Status
+
+| Phase | State | Delivered |
+|-------|-------|-----------|
+| 0 | Done | CI (`check.sh`, coverage floors, documentation site), Starlight site in `website/`, this roadmap |
+| 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
+
+### Deferred documentation
+
+Writing documentation was paused at the user's request (December 2026) to
+concentrate on the phases; item 10 of the Definition of Done is collected
+here instead and done in one pass later.
+
+- Guide page "Markup compatibility" (processing, `parse_processed`,
+  `declare_ignorable`, `openxml compat`), fed from an example under
+  `examples/`.
+- Reference page for the command-line tool: `compat`.
+- Coverage page: phase 1 results.
+
 ## Definition of Done
 
 Every feature, in every phase:

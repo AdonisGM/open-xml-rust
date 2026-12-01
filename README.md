@@ -127,6 +127,7 @@ cargo run -p openxml-cli -- cat report.docx /word/document.xml
 cargo run -p openxml-cli -- text report.xlsx          # plain text of any docx/xlsx/pptx
 cargo run -p openxml-cli -- roundtrip report.docx out.docx
 cargo run -p openxml-cli -- validate report.docx      # XSD validation (needs xmllint)
+cargo run -p openxml-cli -- compat report.docx        # markup compatibility for an ECMA-376 consumer
 ```
 
 ## Development
@@ -135,6 +136,7 @@ cargo run -p openxml-cli -- validate report.docx      # XSD validation (needs xm
 scripts/check.sh                 # fmt, clippy, generated-code freshness, rustdoc, all tests
 scripts/coverage.sh              # per-crate line coverage against tools/coverage-floors.json
 scripts/coverage.sh --update     # raise the floors after adding tests (never lowers them)
+scripts/smoke-libreoffice.sh     # open the example documents in LibreOffice (headless)
 cargo run -p openxml-codegen     # regenerate crates/openxml-schema/src/generated
 OPENXML_CORPUS=~/docs cargo test --release -p openxml-schema --test corpus -- --ignored --nocapture
 ```

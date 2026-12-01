@@ -9,13 +9,16 @@
 //! * [`RawElement`] and friends — schema-less nodes used to preserve content
 //!   the typed model does not describe;
 //! * [`XmlValue`], [`XmlRead`], [`XmlWrite`] — the traits implemented by the
-//!   generated schema types.
+//!   generated schema types;
+//! * [`mce`] — Markup Compatibility and Extensibility processing (ECMA-376
+//!   Part 3).
 
 #![warn(missing_docs)]
 
 pub mod compare;
 mod element;
 mod error;
+pub mod mce;
 mod ns;
 mod raw;
 mod reader;

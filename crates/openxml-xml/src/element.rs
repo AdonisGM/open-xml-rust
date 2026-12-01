@@ -120,6 +120,22 @@ impl<T: XmlRead> ElementDef<T> {
     pub fn parse_bytes(&self, bytes: &[u8]) -> Result<T> {
         self.parse(&decode_xml_bytes(bytes)?)
     }
+
+    /// Parses a document as a consumer configured by `config` sees it:
+    /// markup compatibility is processed first (ECMA-376 Part 3, see
+    /// [`crate::mce`]), so ignorable extensions are gone and each
+    /// `mc:AlternateContent` is replaced by the branch the consumer selects.
+    /// Returns the value and the mismatches and non-conformances found.
+    ///
+    /// [`ElementDef::parse`] keeps that markup instead, for lossless editing.
+    pub fn parse_processed(
+        &self,
+        xml: &str,
+        config: &crate::mce::Config,
+    ) -> Result<(T, Vec<crate::mce::Issue>)> {
+        let out = crate::mce::process_xml(xml, config)?;
+        Ok((self.parse(&out.xml)?, out.issues))
+    }
 }
 
 impl<T: crate::Validate> ElementDef<T> {
