@@ -121,6 +121,7 @@ fn compat_reports_markup_compatibility_mismatches() {
     assert!(ok, "{out}\n{err}");
     assert!(out.contains(" 0 mismatches, 0 non-conformances"), "{out}");
     assert!(out.contains("parts processed"), "{out}");
+    assert!(out.contains("readable by Office2007 and later"), "{out}");
 
     // Without its mc:Ignorable attribute the w14/w15 markup is a mismatch.
     let mut pkg = openxml_opc::Package::open_path(fixture("poi/shapes-with-text.docx")).unwrap();

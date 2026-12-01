@@ -8,7 +8,8 @@
 //! * [`image`] — image format and size detection;
 //! * [`properties`] — custom and extended document properties;
 //! * [`smart_art`] — SmartArt diagrams (nodes and text);
-//! * [`validate`] — semantic checks (references between parts, unique ids).
+//! * [`validate`] — semantic checks (references between parts, unique ids);
+//! * [`versions`] — the oldest Office version that reads a package.
 
 #![warn(missing_docs)]
 
@@ -20,6 +21,7 @@ pub mod properties;
 pub mod smart_art;
 pub mod units;
 pub mod validate;
+pub mod versions;
 
 pub use error::{Error, Result};
 pub use image::{ImageFormat, ImageInfo, sniff_image};

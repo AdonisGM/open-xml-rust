@@ -170,6 +170,14 @@ fn compat(file: &str, extra: &[String]) -> CliResult {
         "{processed} parts processed, {skipped} parts in other namespaces skipped, \
          {mismatches} mismatches, {nonconformances} non-conformances"
     );
+    let report = openxml_core::versions::minimum_version(&pkg);
+    match report.minimum {
+        Some(v) => say!("readable by {v:?} and later"),
+        None => say!(
+            "markup no released Office version knows: {}",
+            report.reasons.join("; ")
+        ),
+    }
     Ok(mismatches == 0 && nonconformances == 0)
 }
 
