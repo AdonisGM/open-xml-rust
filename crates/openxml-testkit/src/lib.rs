@@ -248,6 +248,101 @@ mod tests {
         assert!(err.contains("not expected"), "{err}");
     }
 
+    fn message_of<'a>(failures: &'a [(String, String)], name: &str) -> &'a str {
+        &failures.iter().find(|(x, _)| x == name).unwrap().1
+    }
+
+    fn package(parts: &[(&str, &str)]) -> Package {
+        let mut pkg = Package::new();
+        for (name, xml) in parts {
+            pkg.add_part(
+                openxml_opc::PartName::new(*name).unwrap(),
+                "application/xml",
+                xml.as_bytes().to_vec(),
+            )
+            .unwrap();
+        }
+        pkg
+    }
+
+    #[test]
+    fn package_validation_reports_each_kind_of_failure() {
+        if !xmllint_available() {
+            return;
+        }
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+        let good = format!(r#"<w:document xmlns:w="{W}"><w:body/></w:document>"#);
+        let pkg = package(&[
+            ("/good.xml", &good),
+            // Skipped: not XML, foreign root, package-level parts.
+            ("/binary.xml", "\u{0}"),
+            ("/foreign.xml", "<x xmlns=\"urn:other\"/>"),
+            // Invalid ECMA-376 content.
+            (
+                "/bad.xml",
+                &format!(r#"<w:document xmlns:w="{W}"><w:body><w:r/></w:body></w:document>"#),
+            ),
+            // Extension markup an ECMA-376 consumer must understand.
+            (
+                "/must.xml",
+                &format!(
+                    r#"<w:document xmlns:w="{W}" xmlns:mc="{MC}" xmlns:w15="{W15}" mc:MustUnderstand="w15"><w:body/></w:document>"#
+                ),
+            ),
+            // Content that cannot be processed (malformed after the root).
+            (
+                "/broken-mc.xml",
+                &format!(r#"<w:document xmlns:w="{W}"><w:body></w:document>"#),
+            ),
+            (
+                "/ext-broken.xml",
+                &format!(r#"<w15:commentsEx xmlns:w15="{W15}"><w15:x></w15:commentsEx>"#),
+            ),
+            // An extension-rooted part invalid against its Microsoft schema.
+            (
+                "/ext.xml",
+                &format!(r#"<w15:commentsEx xmlns:w15="{W15}"><w15:nope/></w15:commentsEx>"#),
+            ),
+        ]);
+        let failures = validate_package(&pkg);
+        let mut names: Vec<&str> = failures.iter().map(|(n, _)| n.as_str()).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "/bad.xml",
+                "/broken-mc.xml",
+                "/ext-broken.xml",
+                "/ext.xml",
+                "/must.xml"
+            ],
+            "{failures:#?}"
+        );
+        assert!(message_of(&failures, "/ext-broken.xml").contains("markup compatibility"));
+        let message = |n: &str| message_of(&failures, n);
+        assert!(
+            message("/must.xml").contains("not consumable"),
+            "{}",
+            message("/must.xml")
+        );
+        assert!(
+            message("/broken-mc.xml").contains("markup compatibility"),
+            "{}",
+            message("/broken-mc.xml")
+        );
+        assert!(message("/ext.xml").contains("nope"), "{}", message("/ext.xml"));
+    }
+
+    #[test]
+    fn office_samples_are_kept_in_one_directory() {
+        keep_office_sample("testkit-sample.bin", b"x");
+        let path = office_samples_dir().join("testkit-sample.bin");
+        assert_eq!(std::fs::read(&path).unwrap(), b"x");
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn lists_fixture_documents() {
         let files = office_files(&workspace_root().join("fixtures"));

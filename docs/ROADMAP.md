@@ -12,9 +12,9 @@ Measured:
 | ECMA-376 Transitional complex types | 1431 / 1431 generated |
 | ECMA-376 Transitional simple types | 595 / 595 generated (enums or aliases) |
 | Global elements with a complex type | 146 / 146 have an `ElementDef` (the 28 simple-typed `vt:*` globals are fields of `CT_Variant`) |
-| Test suite | 700 passed, 0 failed, 2 ignored (the ignored ones need an external corpus) |
-| Line coverage, hand-written crates | 88.6 % – 97.7 % per crate (gated, see below) |
-| Line coverage, generated schema code | 42.3 % of ~124 000 instrumented lines (reported, not gated) |
+| Test suite | 830 passed, 0 failed, 4 ignored (the ignored ones need an external corpus) |
+| Line coverage, hand-written crates | 89.9 % – 98.0 % per crate (gated, see below) |
+| Line coverage, generated schema code | 44.3 % of ~174 600 instrumented lines (reported, not gated) |
 
 ### What the coverage numbers mean
 
@@ -71,6 +71,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
 | 2 | Done | Design and tooling for the Microsoft extensions, proven on `w14` and `a14` (below) |
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
+| 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
 
 ### Phase 2 findings (extension spike)
 
@@ -184,6 +185,37 @@ whether group members that share a name with different types (w14
   regression (the phase 0 build drops it too); preserving such text would
   need text capture in every generated reader.
 
+### Phase 4 results (new Office features)
+
+Each feature is written the way the Office sample shows, read back from
+that sample, checked as an ECMA-376 consumer sees it (markup compatibility
+processed, then xmllint) and, for extension content, against the Microsoft
+schema; the generated extension types read it back.
+
+| Feature | API | Office sample | Notes |
+|---------|-----|---------------|-------|
+| Word comment replies, done state | `Document::reply_to_comment`, `set_comment_done`, `Comment::{parent, done}` | `sdk/Comment024.docx`, `poi/testComment.docx` | `commentsExtended`; paragraph ids (`w14:paraId`) declared ignorable; a pre-release namespace part (`sdk/Comment053.docx`) is kept and not edited |
+| Excel threaded comments | `Worksheet::threaded_comments`, `WorksheetMut::{add_threaded_comment, reply_to_threaded_comment, set_threaded_comment_done, remove_threaded_comments}` | `poi/64759.xlsx` (Excel for Mac), `poi/right-to-left.xlsx` (Excel Online) | persons part per workbook; the legacy note Excel writes for older readers (`tc={id}`, `xr:uid`, Excel's text, pinned); a cell with a note is refused. Replies and done follow the schema: no sample has them |
+| Word text boxes | `ParagraphMut::add_text_box`, `Document::text_boxes` | `poi/shapes-with-text.docx` | `wps:wsp` in `mc:AlternateContent`, VML text box as the fallback; `text_boxes` found nothing in Word files before |
+| Office 2016 charts | `openxml_chart::ChartEx`, `ParagraphMut::add_chart_ex`, `Document::charts_ex`, `SlideMut::add_chart_ex`, `Presentation::slide_charts_ex` | `sdk/Of16-01..04.docx`, `sdk/Of16-01..03.pptx` | `Choice Requires="cx1"` (a marker namespace without schema); the fallback is a blank placeholder picture, since charts are not rendered; chart style and colour parts are not written. The samples' `chartEx` parts were rewritten by .NET tooling (`fixtures/sdk/NOTICE.md`), so tests pin structure and data |
+
+Found on the way: a namespace declaration whose value holds a line break
+or a reference was read with two different URIs, so a written element
+could carry a duplicate declaration (fixed in the reader); a thread added
+to a cell with a note replaced the note (now refused).
+
+Not verified yet: the manual check in Office (Definition of Done, item
+9). The files to open are written by the tests to `target/office-samples`
+(comment replies, threaded comments, text boxes, Office 2016 charts in
+Word and PowerPoint).
+
+**Blocked.** The phase gate needs an Office-authored file for each
+feature. Neither the Apache POI test data (599 files) nor the Open XML SDK
+test assets (713 files) has one for: sparklines (one ONLYOFFICE workbook
+only), slicers, PowerPoint modern comments, histogram, Pareto, funnel and
+region map charts, or Office 2016 charts in Excel (whose fallback differs
+from Word's). They wait for sample files.
+
 ### Deferred documentation
 
 Writing documentation was paused at the user's request (December 2026) to
@@ -200,6 +232,10 @@ here instead and done in one pass later.
 - `schemas/microsoft` and the tooling in the contributor docs.
 - Reference: the extension modules (115), `SimpleElementDef`, the corpus
   commands (`OPENXML_CORPUS=… cargo test … --ignored`).
+
+- Guide pages for the phase 4 features (comment replies, threaded
+  comments, text boxes, Office 2016 charts), with examples, and the note
+  on placeholder fallbacks.
 
 - The API reference published with the site (`docs.yml`) is 315 MB of
   rustdoc (165 MB for `openxml-schema`), within the 1 GB Pages limit;
