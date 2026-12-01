@@ -31,3 +31,6 @@ Added for links to other workbooks (Excel-authored): `ref-56737.xlsx`
 
 Added for building blocks (Word): `60316.docx` (a résumé template whose
 glossary holds eleven placeholder building blocks).
+
+Added for mail merge (Word): `52449.docx` (a form letter with simple and
+complex merge fields on a text file data source).

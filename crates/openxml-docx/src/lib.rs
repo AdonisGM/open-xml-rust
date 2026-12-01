@@ -64,6 +64,7 @@ mod document;
 mod drawing;
 mod fields;
 mod format;
+mod mail_merge;
 mod markup;
 mod math;
 mod notes;
@@ -97,6 +98,7 @@ pub use format::{
     Border, BorderStyle, CellMargins, HeightRule, LineSpacing, ParagraphBorders, ParagraphFormat, RunFormat,
     TabAlignment, TabLeader, TabStop, TableAlignment, TableBorders, TableFormat, TableLayout, TableWidth,
 };
+pub use mail_merge::MailMerge;
 pub use markup::TextSpan;
 pub use math::Math;
 pub use notes::{Note, NoteKind, NotePosition, NoteProperties, NoteRestart};

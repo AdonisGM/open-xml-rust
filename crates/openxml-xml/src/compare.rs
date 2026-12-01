@@ -79,8 +79,36 @@ pub fn values_equivalent(a: &str, b: &str) -> bool {
     {
         return true;
     }
+    if base64_wrapped(a, b) || base64_wrapped(b, a) {
+        return true;
+    }
     let (wa, wb): (Vec<&str>, Vec<&str>) = (a.split_whitespace().collect(), b.split_whitespace().collect());
     wa.len() > 1 && wa.len() == wb.len() && wa.iter().zip(&wb).all(|(x, y)| values_equivalent(x, y))
+}
+
+/// Whether `wrapped` is `plain` (an `xsd:base64Binary` value) broken into
+/// lines the MIME way, whose line breaks the schema type ignores: lines of
+/// one length that is a multiple of four, the last one shorter or equal.
+fn base64_wrapped(wrapped: &str, plain: &str) -> bool {
+    let is_b64 = |s: &str| {
+        !s.is_empty()
+            && s.len().is_multiple_of(4)
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'='))
+    };
+    if !is_b64(plain) || !wrapped.contains('\n') {
+        return false;
+    }
+    let lines: Vec<&str> = wrapped
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+        .collect();
+    let width = lines[0].len();
+    width > 0
+        && width.is_multiple_of(4)
+        && lines[..lines.len() - 1].iter().all(|l| l.len() == width)
+        && lines[lines.len() - 1].len() <= width
+        && lines.concat() == plain
 }
 
 fn key(e: &RawElement) -> (String, String) {
@@ -230,6 +258,20 @@ mod tests {
 
     fn diff(a: &str, b: &str) -> Vec<Difference> {
         semantic_diff(&RawElement::parse(a).unwrap(), &RawElement::parse(b).unwrap())
+    }
+
+    #[test]
+    fn base64_line_breaks_are_insignificant() {
+        let plain = "QUJDREVGR0hJSktMTU5PUA==";
+        assert!(values_equivalent("QUJDREVG\nR0hJSktM\nTU5PUA==", plain));
+        assert!(values_equivalent(plain, "QUJDREVG\r\nR0hJSktM\r\nTU5PUA=="));
+        assert!(
+            !values_equivalent("QUJDREVG\nR0hJ\nSktMTU5PUA==", plain),
+            "irregular lines"
+        );
+        assert!(!values_equivalent("QUJD\nREVG", "QUJDREVGx"), "not the same data");
+        assert!(!values_equivalent("ab\ncd", "abce"));
+        assert!(!values_equivalent("a b", "ab"), "ordinary text keeps its spaces");
     }
 
     #[test]

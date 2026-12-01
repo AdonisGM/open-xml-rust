@@ -68,3 +68,6 @@ Citations, from `TestDataStorage/v2FxTestFiles/wordprocessing/Normalize`
 and `TestDataStorage/O14ISOStrict/Word` (Word): `p in sdt.docx` (a source,
 a citation and a bibliography), `BookAuthor-Book Author.docx` (a source in
 an ISO Strict document).
+
+Mail merge, from `TestFiles` (Word): `mailmerge.docx` (an e-mail merge on
+Outlook contacts).
