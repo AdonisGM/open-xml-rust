@@ -91,6 +91,7 @@ dependencies = [
 name = "openxml-cli"
 version = "0.1.0"
 dependencies = [
+ "openxml-core",
  "openxml-docx",
  "openxml-opc",
  "openxml-pptx",
@@ -166,6 +167,7 @@ dependencies = [
 name = "openxml-testkit"
 version = "0.1.0"
 dependencies = [
+ "openxml-core",
  "openxml-opc",
  "openxml-xml",
 ]

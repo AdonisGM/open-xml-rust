@@ -7,7 +7,8 @@
 //! * [`id`] — GUIDs and random identifiers;
 //! * [`image`] — image format and size detection;
 //! * [`properties`] — custom and extended document properties;
-//! * [`smart_art`] — SmartArt diagrams (nodes and text).
+//! * [`smart_art`] — SmartArt diagrams (nodes and text);
+//! * [`validate`] — semantic checks (references between parts, unique ids).
 
 #![warn(missing_docs)]
 
@@ -18,6 +19,7 @@ pub mod part;
 pub mod properties;
 pub mod smart_art;
 pub mod units;
+pub mod validate;
 
 pub use error::{Error, Result};
 pub use image::{ImageFormat, ImageInfo, sniff_image};

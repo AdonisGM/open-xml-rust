@@ -77,6 +77,21 @@ fn validate_checks_parts_against_the_schemas() {
     let (_, out, err) = run(&["validate", &fixture("ecma/PivotTableFormats.xlsx")]);
     assert!(out.contains("valid    /xl/workbook.xml"), "{out}\n{err}");
     assert!(out.contains(" valid, "));
+    assert!(out.contains("0 semantic errors, 0 warnings"), "{out}");
+    // A semantic error fails the command: a dangling relationship.
+    let mut pkg = openxml_opc::Package::open_path(fixture("poi/sample.docx")).unwrap();
+    let main = pkg.main_part().unwrap();
+    pkg.relationships_mut(Some(&main)).unwrap().add(
+        openxml_opc::known::rel_types::IMAGE,
+        "media/missing.png",
+        openxml_opc::TargetMode::Internal,
+    );
+    let broken = std::env::temp_dir().join(format!("openxml-cli-broken-{}.docx", std::process::id()));
+    pkg.save_path(&broken).unwrap();
+    let (ok, out, _) = run(&["validate", broken.to_str().unwrap()]);
+    std::fs::remove_file(&broken).unwrap();
+    assert!(!ok, "{out}");
+    assert!(out.contains("error relationship-target"), "{out}");
     let (ok, _, err) = run(&[
         "validate",
         &fixture("ecma/PivotTableFormats.xlsx"),

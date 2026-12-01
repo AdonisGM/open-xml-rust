@@ -138,7 +138,9 @@ fn run_xmllint(schema: &Path, xml: &str) -> Result<Validation, String> {
     }
 }
 
-/// Validates every XML part of a package as a consumer would read it.
+/// Validates every XML part of a package as a consumer would read it, and
+/// the package's semantic constraints (`openxml_core::validate`, warnings
+/// included).
 ///
 /// * A part rooted in an ECMA-376 namespace is first processed as an
 ///   ECMA-376 consumer (markup compatibility, ECMA-376 Part 3): extension
@@ -151,7 +153,11 @@ fn run_xmllint(schema: &Path, xml: &str) -> Result<Validation, String> {
 /// Returns `(part name, messages)` for invalid parts.
 pub fn validate_package(pkg: &Package) -> Vec<(String, String)> {
     use openxml_xml::mce::{self, Config};
-    let mut failures = Vec::new();
+    // References between parts and unique ids (see `openxml_core::validate`).
+    let mut failures: Vec<(String, String)> = openxml_core::validate::check_package(pkg)
+        .into_iter()
+        .map(|f| (f.part.clone(), f.to_string()))
+        .collect();
     for (name, part) in pkg.parts() {
         let Ok(text) = decode_xml_bytes(part.data()) else {
             continue;

@@ -314,7 +314,17 @@ fn validate(file: &str, schemas: Option<&String>) -> CliResult {
         }
     }
     say!("\n{valid} valid, {invalid} invalid, {skipped} not covered by the ECMA-376 schemas");
-    Ok(invalid == 0)
+    // References between parts and unique ids.
+    let findings = openxml_core::validate::check_package(&pkg);
+    let errors = findings
+        .iter()
+        .filter(|f| f.severity == openxml_core::validate::Severity::Error)
+        .count();
+    for f in &findings {
+        say!("{f}");
+    }
+    say!("{errors} semantic errors, {} warnings", findings.len() - errors);
+    Ok(invalid == 0 && errors == 0)
 }
 
 fn xmllint(schema: &Path, xml: &str) -> Result<(), String> {

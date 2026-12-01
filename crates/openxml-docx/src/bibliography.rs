@@ -544,7 +544,36 @@ impl Document {
                 part: "bibliography".into(),
                 source,
             })?;
+        self.ensure_bibliography_style()?;
         self.body_mut().block_level_elts.extend(body.block_level_elts);
+        Ok(())
+    }
+
+    /// Adds Word's built-in "Bibliography" paragraph style if missing.
+    fn ensure_bibliography_style(&mut self) -> Result<()> {
+        let has = |id: &str| {
+            self.styles()
+                .is_some_and(|s| s.style.iter().any(|st| st.style_id.as_deref() == Some(id)))
+        };
+        if has("Bibliography") {
+            return Ok(());
+        }
+        let based_on = if has("Normal") {
+            r#"<w:basedOn w:val="Normal"/><w:next w:val="Normal"/>"#
+        } else {
+            ""
+        };
+        let xml = format!(
+            r#"<w:style xmlns:w="{w}" w:type="paragraph" w:styleId="Bibliography"><w:name w:val="Bibliography"/>{based_on}<w:uiPriority w:val="37"/><w:unhideWhenUsed/></w:style>"#,
+            w = Ns::W.uri()
+        );
+        let style: wml::CT_Style = openxml_xml::RawElement::parse(&xml)
+            .and_then(|e| e.to_typed())
+            .map_err(|source| Error::Xml {
+                part: "styles".into(),
+                source,
+            })?;
+        self.styles_mut()?.style.push(style);
         Ok(())
     }
 }

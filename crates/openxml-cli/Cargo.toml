@@ -15,6 +15,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
+openxml-core = { workspace = true }
 openxml-docx = { workspace = true }
 openxml-opc = { workspace = true }
 openxml-pptx = { workspace = true }
