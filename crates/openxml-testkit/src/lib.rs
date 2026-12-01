@@ -124,9 +124,19 @@ fn run_xmllint(schema: &Path, xml: &str) -> Result<Validation, String> {
     }
 }
 
-/// Validates every XML part of a package whose root namespace is covered by
-/// the ECMA-376 schemas. Returns `(part name, messages)` for invalid parts.
+/// Validates every XML part of a package as a consumer would read it.
+///
+/// * A part rooted in an ECMA-376 namespace is first processed as an
+///   ECMA-376 consumer (markup compatibility, ECMA-376 Part 3): extension
+///   markup must be ignorable or have a fallback (a mismatch is a failure),
+///   and what remains is validated against the ECMA-376 schemas.
+/// * A part rooted in a Microsoft extension namespace (`commentsExtended`,
+///   threaded comments, …) is validated against its schema in
+///   `schemas/microsoft`.
+///
+/// Returns `(part name, messages)` for invalid parts.
 pub fn validate_package(pkg: &Package) -> Vec<(String, String)> {
+    use openxml_xml::mce::{self, Config};
     let mut failures = Vec::new();
     for (name, part) in pkg.parts() {
         let Ok(text) = decode_xml_bytes(part.data()) else {
@@ -135,10 +145,7 @@ pub fn validate_package(pkg: &Package) -> Vec<(String, String)> {
         let Ok((ns, _)) = openxml_xml::root_name(&text) else {
             continue;
         };
-        // Only parts whose root belongs to an ECMA-376 schema namespace
-        // (extension-rooted parts such as people.xml need the Microsoft schemas).
         if !ns.is_known()
-            || ns.is_extension()
             || matches!(
                 ns,
                 openxml_xml::Ns::CP | openxml_xml::Ns::CT | openxml_xml::Ns::PR
@@ -146,7 +153,38 @@ pub fn validate_package(pkg: &Package) -> Vec<(String, String)> {
         {
             continue;
         }
-        if let Err(e) = validate_xml(&text) {
+        if ns.is_extension() {
+            // As read by a consumer that knows the extensions (markup
+            // compatibility processed away), against its Microsoft schema.
+            let processed = match mce::process_xml(&text, &Config::all_known()) {
+                Ok(p) => p,
+                Err(e) => {
+                    failures.push((name.to_string(), format!("markup compatibility: {e}")));
+                    continue;
+                }
+            };
+            let schema = workspace_root().join(format!("schemas/microsoft/{}.xsd", ns.prefix()));
+            if let Err(e) = validate_xml_with(&processed.xml, &[schema]) {
+                failures.push((name.to_string(), e));
+            }
+            continue;
+        }
+        let processed = match mce::process_xml(&text, &Config::ecma376()) {
+            Ok(p) => p,
+            Err(e) => {
+                failures.push((name.to_string(), format!("markup compatibility: {e}")));
+                continue;
+            }
+        };
+        if !processed.issues.is_empty() {
+            let issues: Vec<String> = processed.issues.iter().map(|i| i.to_string()).collect();
+            failures.push((
+                name.to_string(),
+                format!("not consumable by an ECMA-376 consumer: {}", issues.join("; ")),
+            ));
+            continue;
+        }
+        if let Err(e) = validate_xml(&processed.xml) {
             failures.push((name.to_string(), e));
         }
     }

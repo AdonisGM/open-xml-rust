@@ -1,0 +1,39 @@
+# Open XML SDK test documents
+
+The Office documents in this directory are copied unmodified from the test
+assets of the Open XML SDK
+(<https://github.com/dotnet/Open-XML-SDK/tree/main/test/DocumentFormat.OpenXml.Tests.Assets/assets>,
+commit 431ab05), distributed under the MIT License:
+
+> The MIT License (MIT)
+>
+> Copyright (c) .NET Foundation and Contributors
+>
+> All rights reserved.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+All were written by Microsoft Office (`Application` in `docProps/app.xml`):
+
+* `Comment024.docx` (`O15Conformance/WD/CommentExTest`): Word 2013 comment
+  replies (`commentsExtended`).
+* `Comment053.docx` (same directory): a Word 2013 preview document whose
+  comment extensions use the pre-release namespace
+  `http://schemas.microsoft.com/office/word/2010/11/wordml`; kept to check
+  that such documents open and keep that part untouched.

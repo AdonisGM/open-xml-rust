@@ -47,6 +47,8 @@ pub(crate) struct Shared {
     pub numbered_list: Option<i64>,
     pub settings: Option<Typed<wml::CT_Settings>>,
     pub comments: Option<Typed<wml::CT_Comments>>,
+    /// Word 2013 comment extensions (reply threading, done state).
+    pub comments_ex: Option<Typed<openxml_schema::w15::CT_CommentsEx>>,
     pub footnotes: Option<Typed<wml::CT_Footnotes>>,
     pub endnotes: Option<Typed<wml::CT_Endnotes>>,
     /// Last identifier handed out for annotations (comments, bookmarks,
@@ -362,6 +364,7 @@ impl Document {
                         dirty: true,
                     }),
                     comments: None,
+                    comments_ex: None,
                     footnotes: None,
                     endnotes: None,
                     last_id: 0,
@@ -423,6 +426,20 @@ impl Document {
             rel_types::COMMENTS,
             &wml::elements::COMMENTS,
         )?;
+        // Word 2013 previews wrote the comment extensions in a pre-release
+        // namespace: such a part is not read (and is kept byte for byte).
+        let comments_ex = match read_typed(
+            &package,
+            &main_part,
+            openxml_opc::known::ms_rel_types::COMMENTS_EXTENDED,
+            &openxml_schema::w15::elements::COMMENTS_EX,
+        ) {
+            Err(Error::Xml {
+                source: openxml_xml::Error::UnexpectedRoot { .. },
+                ..
+            }) => None,
+            other => other?,
+        };
         let footnotes = read_typed(
             &package,
             &main_part,
@@ -478,6 +495,7 @@ impl Document {
                 numbered_list: None,
                 settings,
                 comments,
+                comments_ex,
                 footnotes,
                 endnotes,
                 last_id,
@@ -549,6 +567,12 @@ impl Document {
         )?;
         flush_typed(
             pkg,
+            &mut self.shared.comments_ex,
+            openxml_opc::known::ms_content_types::WML_COMMENTS_EXTENDED,
+            &openxml_schema::w15::elements::COMMENTS_EX,
+        )?;
+        flush_typed(
+            pkg,
             &mut self.shared.footnotes,
             ct::WML_FOOTNOTES,
             &wml::elements::FOOTNOTES,
@@ -587,6 +611,9 @@ impl Document {
             n.dirty = true;
         }
         if let Some(n) = self.shared.comments.as_mut() {
+            n.dirty = true;
+        }
+        if let Some(n) = self.shared.comments_ex.as_mut() {
             n.dirty = true;
         }
         if let Some(n) = self.shared.footnotes.as_mut() {

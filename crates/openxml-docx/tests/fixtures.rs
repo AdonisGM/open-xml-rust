@@ -77,6 +77,7 @@ fn normalized_documents_are_semantically_equal() {
                 rel_types::FOOTER,
                 rel_types::SETTINGS,
                 rel_types::COMMENTS,
+                openxml_opc::known::ms_rel_types::COMMENTS_EXTENDED,
                 rel_types::FOOTNOTES,
                 rel_types::ENDNOTES,
             ] {

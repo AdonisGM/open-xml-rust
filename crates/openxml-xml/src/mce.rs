@@ -172,6 +172,17 @@ impl Config {
         cfg
     }
 
+    /// A consumer that understands ECMA-376 and every Microsoft extension
+    /// namespace of the registry (those the generated types cover), such as
+    /// Office itself for the purpose of reading this library's parts.
+    pub fn all_known() -> Config {
+        let mut cfg = Config::ecma376();
+        for ns in Ns::all().filter(|n| n.is_extension()) {
+            cfg = cfg.understand_ns(ns);
+        }
+        cfg
+    }
+
     /// A shared [`Config::ecma376`], built once.
     pub fn ecma376_shared() -> &'static Config {
         static SHARED: std::sync::OnceLock<Config> = std::sync::OnceLock::new();

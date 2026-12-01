@@ -1048,6 +1048,20 @@ fn ecma376_extension_lists_match_the_schemas() {
 }
 
 #[test]
+fn all_known_understands_the_extensions_too() {
+    let cfg = Config::all_known();
+    assert!(cfg.understands(Ns::W.uri()));
+    assert!(cfg.understands(Ns::W14.uri()));
+    assert!(
+        Ns::all()
+            .filter(|n| n.is_extension())
+            .all(|n| cfg.understands(n.uri()))
+    );
+    assert!(!cfg.understands("urn:unknown"));
+    assert!(cfg.is_extension(&RawName::new(Ns::X, "extLst")));
+}
+
+#[test]
 fn understands_by_registry_namespace() {
     let cfg = Config::new()
         .understand_ns(Ns::X)
