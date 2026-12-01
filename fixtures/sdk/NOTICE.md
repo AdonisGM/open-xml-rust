@@ -59,3 +59,7 @@ not the formatting of the chartex XML.
 Pivot tables, from `TestDataStorage/v2FxTestFiles/spreadsheet` (Excel
 2007): `Pivot2.xlsx` (three pivot tables on an external data connection,
 page fields, data fields with several functions).
+
+Building blocks, from `TestDataStorage/v2FxTestFiles/wordprocessing/content
+control` (Word): `sdtcontents.docx` (content controls with placeholder
+building blocks).

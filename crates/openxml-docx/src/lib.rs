@@ -56,6 +56,7 @@
 #![warn(missing_docs)]
 
 mod bookmarks;
+mod building_blocks;
 mod chart;
 mod comments;
 mod document;
@@ -82,6 +83,7 @@ mod vml;
 mod walk;
 
 pub use bookmarks::Bookmark;
+pub use building_blocks::BuildingBlock;
 pub use comments::{Comment, NewComment};
 pub use document::{Block, Document};
 pub use drawing::{

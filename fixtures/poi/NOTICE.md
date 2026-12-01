@@ -28,3 +28,6 @@ cached results the evaluator must reproduce): `GeneralFormatTests.xlsx`,
 
 Added for links to other workbooks (Excel-authored): `ref-56737.xlsx`
 (formulas using a link), `54399.xlsx` (two links used by defined names).
+
+Added for building blocks (Word): `60316.docx` (a résumé template whose
+glossary holds eleven placeholder building blocks).
