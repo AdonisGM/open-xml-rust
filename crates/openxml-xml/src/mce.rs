@@ -628,12 +628,14 @@ impl<'a> Processor<'a> {
         out
     }
 
-    /// Reads `Ignorable`, `ProcessContent` and `MustUnderstand` of `e`
+    /// Reads `Ignorable`, `ProcessContent`, `MustUnderstand` (and the
+    /// first edition's `PreserveElements` and `PreserveAttributes`) of `e`
     /// (whose declarations are already in scope), extends `inh` for `e` and
     /// its descendants and reports unknown MC attributes.
     fn mc_attributes(&mut self, e: &RawElement, inh: &mut Inherited) -> McAttributes {
         let mut must_understand = Vec::new();
         let mut process_content = None;
+        let mut preserve: Vec<(Box<str>, String)> = Vec::new();
         for a in &e.attributes {
             if a.name.ns != Ns::MC {
                 continue;
@@ -648,7 +650,34 @@ impl<'a> Processor<'a> {
                 }
                 "ProcessContent" => process_content = Some(a.value.clone()),
                 "MustUnderstand" => must_understand = self.prefixes("MustUnderstand", &a.value),
+                // From the first edition (ECMA-376:2006 Part 5 §10.1.2 and
+                // §10.1.3), still written by Office 2008 for Mac: what an
+                // editing consumer should keep of ignorable content. Reading
+                // does not depend on them; their names are checked.
+                "PreserveElements" | "PreserveAttributes" => {
+                    preserve.push((a.name.local.clone(), a.value.clone()))
+                }
                 other => self.nonconformance(format!("unknown markup-compatibility attribute mc:{other}")),
+            }
+        }
+        for (attr, value) in preserve {
+            for token in value.split_whitespace() {
+                let Some((prefix, _)) = token
+                    .split_once(':')
+                    .filter(|(p, l)| !p.is_empty() && !l.is_empty())
+                else {
+                    self.nonconformance(format!("{attr}: {token:?} is not of the form prefix:name"));
+                    continue;
+                };
+                match self.resolve(prefix) {
+                    None => {
+                        self.nonconformance(format!("{attr}: prefix {prefix:?} is not bound to a namespace"))
+                    }
+                    Some(key) if !inh.is_ignorable(&key) => self.nonconformance(format!(
+                        "{attr}: the namespace of {token:?} is not declared ignorable"
+                    )),
+                    Some(_) => {}
+                }
             }
         }
         // ProcessContent may name namespaces made ignorable by the same element.

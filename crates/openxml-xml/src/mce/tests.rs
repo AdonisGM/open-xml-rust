@@ -255,8 +255,13 @@ fn s7_5_to_7_7_structural_rules() {
             &["unknown markup-compatibility element mc:Unknown"],
         ),
         (
+            // A first-edition attribute: recognized, its names checked.
             r#"<x mc:PreserveElements="i1:a"/>"#,
-            &["unknown markup-compatibility attribute mc:PreserveElements"],
+            &["PreserveElements: the namespace of \"i1:a\" is not declared ignorable"],
+        ),
+        (
+            r#"<x mc:Preserve="i1:a"/>"#,
+            &["unknown markup-compatibility attribute mc:Preserve"],
         ),
         (
             r#"<x mc:Ignorable="mc"/>"#,
@@ -1224,3 +1229,25 @@ fn declared_extensions_are_consumable_by_an_ecma376_consumer() {
 }
 
 mod differential;
+
+#[test]
+fn first_edition_preserve_attributes_are_accepted() {
+    // Office 2008 for Mac writes the first edition's PreserveAttributes.
+    let xml = format!(
+        r#"<a xmlns="{EX}" xmlns:mc="{MCNS}" xmlns:mv="urn:mv" mc:Ignorable="mv" mc:PreserveAttributes="mv:*" mc:PreserveElements="mv:x" mv:k="1"><b/></a>"#
+    );
+    let p = run(&xml, &cfg(&[]));
+    assert_clean(&p);
+    assert_no_mc(&p.root);
+    assert_output(&p, &format!(r#"<a xmlns="{EX}"><b/></a>"#));
+    // Their names must be qualified and in ignorable namespaces.
+    let bad = format!(
+        r#"<a xmlns="{EX}" xmlns:mc="{MCNS}" xmlns:mv="urn:mv" mc:PreserveAttributes="mv:* nope:x star"/>"#
+    );
+    let p = run(&bad, &cfg(&[]));
+    let n = nonconformances(&p);
+    assert_eq!(n.len(), 3, "{n:#?}");
+    assert!(n[0].contains("not declared ignorable"));
+    assert!(n[1].contains("not bound"));
+    assert!(n[2].contains("prefix:name"));
+}

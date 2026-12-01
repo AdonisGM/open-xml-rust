@@ -20,3 +20,8 @@ phase 3): `SingleCellTable.xlsx`, `simple-monthly-budget.xlsx`,
 `chart-texture-bg.pptx`, `testComment.docx`, `64420.xlsm`.
 
 Also added for threaded comments (Excel Online): `right-to-left.xlsx`.
+
+Added for the formula evaluator (track A; Excel-authored workbooks whose
+cached results the evaluator must reproduce): `GeneralFormatTests.xlsx`,
+`DateFormatTests.xlsx`, `TextFormatTests.xlsx`,
+`NumberFormatApproxTests.xlsx`, `61652.xlsx`, `56688_1.xlsx`.

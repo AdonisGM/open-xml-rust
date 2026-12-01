@@ -71,6 +71,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
 | 2 | Done | Design and tooling for the Microsoft extensions, proven on `w14` and `a14` (below) |
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
+| A | In progress | Formula engine done (below); the other items follow |
 | 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
 
 ### Phase 2 findings (extension spike)
@@ -216,6 +217,42 @@ only), slicers, PowerPoint modern comments, histogram, Pareto, funnel and
 region map charts, or Office 2016 charts in Excel (whose fallback differs
 from Word's). They wait for sample files.
 
+### Track A results
+
+**Formula engine** (`Workbook::calculate`, `crates/openxml-xlsx/src/calc`):
+a parser with whole rows and columns, defined names and array constants;
+implicit intersection, and element-wise evaluation in array formulas and
+`SUMPRODUCT`; about 150 functions (logical, statistics, conditional
+aggregates, lookup and reference including `INDIRECT` and `OFFSET`, text,
+dates, number bases, financial) and `TEXT` with a number formatter
+(sections, placeholders, thousands and scaling, percent, scientific,
+dates and times, text sections). Not computed, so the stored result is
+kept: volatile functions (`TODAY`, `RAND`, …), fractions, conditions and
+elapsed times in formats, structured and external references, data
+tables, matrix functions.
+
+Gate (evaluator results equal Excel's stored values, numbers to 1e-12
+relative):
+
+| Set | Workbooks | Formulas | Computed | Mismatches |
+|-----|-----------|----------|----------|------------|
+| Excel-authored fixtures (CI, `tests/formula_gate.rs`) | 21 | 1 360 | 1 288 | 0 |
+| Excel-authored Apache POI test data (local corpus) | 266 | 28 109 | 20 512 (73 %) | 0 |
+
+The corpus gate excludes one workbook saved by a German Excel: `TEXT`
+follows the user's decimal and thousands separators, the evaluator uses
+en-US ones. Matching Excel needed its rules where they differ from the
+obvious ones: referenced text and logical values are ignored by
+aggregates while literal ones are converted; `MODE` refuses literal text;
+`T` takes the top-left cell; serial 0 is 1900-01-00; financial functions
+keep Excel's operation order (terms that cancel out differ otherwise);
+numbers become text with 15 significant digits.
+
+Found on the way: Office 2008 for Mac writes the first edition's
+`mc:PreserveAttributes`; the markup-compatibility processor now accepts
+`PreserveElements` and `PreserveAttributes` (checking their names), as
+the Open XML SDK does.
+
 ### Deferred documentation
 
 Writing documentation was paused at the user's request (December 2026) to
@@ -233,6 +270,8 @@ here instead and done in one pass later.
 - Reference: the extension modules (115), `SimpleElementDef`, the corpus
   commands (`OPENXML_CORPUS=… cargo test … --ignored`).
 
+- Guide page "Formulas": what `calculate` computes, the en-US `TEXT`
+  conventions, the gate.
 - Guide pages for the phase 4 features (comment replies, threaded
   comments, text boxes, Office 2016 charts), with examples, and the note
   on placeholder fallbacks.
