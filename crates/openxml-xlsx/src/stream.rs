@@ -269,6 +269,7 @@ impl<'a> StreamingWorksheet<'a> {
             Some(used.map_or_else(|| "A1".into(), |u| u.to_string()));
         {
             let mut recalc = false;
+            let mut formulas_removed = false;
             let mut workbook_dirty = false;
             let index = wb.sheets.len();
             let Workbook {
@@ -288,6 +289,7 @@ impl<'a> StreamingWorksheet<'a> {
                 styles,
                 date_system: *date_system,
                 needs_recalc: &mut recalc,
+                formulas_removed: &mut formulas_removed,
                 index,
                 package,
                 side,

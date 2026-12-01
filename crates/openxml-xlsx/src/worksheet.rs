@@ -524,6 +524,8 @@ pub struct WorksheetMut<'a> {
     pub(crate) styles: &'a mut Styles,
     pub(crate) date_system: DateSystem,
     pub(crate) needs_recalc: &'a mut bool,
+    /// Set when a formula is removed from a cell (see `Workbook::formulas_removed`).
+    pub(crate) formulas_removed: &'a mut bool,
     /// Position of the sheet in the workbook.
     pub(crate) index: usize,
     pub(crate) package: &'a mut Package,
@@ -620,6 +622,7 @@ impl WorksheetMut<'_> {
     /// without content are removed.
     pub fn clear(&mut self, r: impl ToCellRef) -> Result<()> {
         let r = r.to_cell_ref()?;
+        self.release_formula(r);
         let Some(data) = self.data.sheet_data.as_mut() else {
             return Ok(());
         };
@@ -658,6 +661,7 @@ impl WorksheetMut<'_> {
             return self.clear(r);
         }
         validate(&value)?;
+        self.release_formula(r);
         let date_system = self.date_system;
         // Resolve what needs the shared tables before borrowing the cell.
         let prepared = match &value {
@@ -734,6 +738,46 @@ impl WorksheetMut<'_> {
             _ => unreachable!("prepared matches the value"),
         }
         Ok(())
+    }
+
+    /// Before the value of `r` is replaced: notes that a formula goes away
+    /// (the calculation chain lists formula cells) and, if `r` is the
+    /// master of a shared formula, gives every other cell of the group its
+    /// own formula, since they refer to the master's text.
+    pub(crate) fn release_formula(&mut self, r: CellRef) {
+        let Some(f) = self.as_view().find_cell(r).and_then(|c| c.f.as_deref()).cloned() else {
+            return;
+        };
+        *self.formulas_removed = true;
+        let (Some(sml::ST_CellFormulaType::Shared), Some(si), Some(_)) = (f.t, f.si, f.ref_.as_ref()) else {
+            return;
+        };
+        let members: Vec<(CellRef, String)> = {
+            let view = self.as_view();
+            view.raw()
+                .sheet_data
+                .iter()
+                .flat_map(|d| d.row.iter())
+                .flat_map(|row| row.c.iter())
+                .filter(|c| {
+                    c.f.as_deref()
+                        .is_some_and(|g| g.t == Some(sml::ST_CellFormulaType::Shared) && g.si == Some(si))
+                })
+                .filter_map(|c| CellRef::parse(c.r.as_deref()?).ok())
+                .filter(|at| *at != r)
+                .filter_map(|at| match view.cell(at) {
+                    Ok(CellValue::Formula { formula, .. }) => Some((at, formula)),
+                    _ => None,
+                })
+                .collect()
+        };
+        for (at, formula) in members {
+            let cell = self.cell_mut(at);
+            cell.f = Some(Box::new(sml::CT_CellFormula {
+                value: encode_xstring(&formula).into_owned(),
+                ..Default::default()
+            }));
+        }
     }
 
     /// Sets a formula without a cached result (a leading `=` is optional).
