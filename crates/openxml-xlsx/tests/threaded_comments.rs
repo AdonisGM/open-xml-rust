@@ -266,4 +266,24 @@ fn errors() {
     ));
     assert!(!sheet.remove_threaded_comments("Z9").unwrap());
     assert!(sheet.add_threaded_comment("not a cell", "Ann", "x").is_err());
+    // A cell with an ordinary note: refused, and nothing is written.
+    sheet.add_comment("B3", "Ann", "A note").unwrap();
+    assert!(matches!(
+        sheet.add_threaded_comment("B3", "Bob", "y"),
+        Err(openxml_core::Error::InvalidArgument(_))
+    ));
+    let view = sheet.as_view();
+    assert_eq!(view.comment("B3").unwrap().unwrap().text.text(), "A note");
+    assert_eq!(view.threaded_comments().unwrap().len(), 1);
+    drop(view);
+    let back = common::reopen(&mut wb);
+    let persons: Vec<String> = back
+        .worksheet("Sheet1")
+        .unwrap()
+        .threaded_comments()
+        .unwrap()
+        .iter()
+        .map(|c| c.author.clone())
+        .collect();
+    assert_eq!(persons, ["Ann"]);
 }

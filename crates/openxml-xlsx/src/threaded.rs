@@ -139,7 +139,8 @@ impl Worksheet<'_> {
 impl WorksheetMut<'_> {
     /// Starts a thread on a cell. Returns the comment's id.
     ///
-    /// Fails if the cell already has a thread (reply to it instead).
+    /// Fails if the cell already has a thread (reply to it instead) or a
+    /// note (Excel does not combine them).
     pub fn add_threaded_comment(&mut self, at: impl ToCellRef, author: &str, text: &str) -> Result<String> {
         let at = at.to_cell_ref()?;
         if self
@@ -151,6 +152,14 @@ impl WorksheetMut<'_> {
             return Err(Error::InvalidArgument(format!(
                 "{at} already has a threaded comment"
             )));
+        }
+        // Excel keeps a cell's note and thread apart: a cell has one or the other.
+        if self
+            .as_view()
+            .comment(at)?
+            .is_some_and(|n| !n.author.starts_with("tc="))
+        {
+            return Err(Error::InvalidArgument(format!("{at} has a note")));
         }
         let id = self.push_threaded(at, author, text, None)?;
         // The legacy note for consumers without threaded comments.
