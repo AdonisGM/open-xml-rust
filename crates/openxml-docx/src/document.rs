@@ -9,7 +9,7 @@ use openxml_opc::known::{content_types as ct, rel_types};
 use openxml_opc::{CoreProperties, Package, PartName, w3cdtf_now};
 use openxml_schema::shared_extended_properties as ep;
 use openxml_schema::wml::{self, EG_BlockLevelElts, EG_ContentBlockContent};
-use openxml_xml::ElementDef;
+use openxml_xml::{ElementDef, Ns};
 
 use crate::numbering::ListKind;
 use crate::paragraph::{Paragraph, ParagraphMut};
@@ -54,6 +54,10 @@ pub(crate) struct Shared {
     /// Last identifier handed out for annotations (comments, bookmarks,
     /// revisions, content controls); new ones are allocated above it.
     pub last_id: i64,
+    /// Namespaces to declare on the root element of a part when it is next
+    /// written (as Word does for `mc` and `wps`, which content inside the
+    /// part refers to by prefix).
+    pub root_namespaces: Vec<(PartName, Ns)>,
 }
 
 /// Returns the typed part in `slot`, creating the part (named `name`, or
@@ -368,6 +372,7 @@ impl Document {
                     footnotes: None,
                     endnotes: None,
                     last_id: 0,
+                    root_namespaces: Vec::new(),
                 },
                 main,
                 main_dirty: true,
@@ -499,6 +504,7 @@ impl Document {
                 footnotes,
                 endnotes,
                 last_id,
+                root_namespaces: Vec::new(),
             },
             main,
             main_dirty: false,
@@ -526,6 +532,22 @@ impl Document {
     /// Called automatically by the save methods; call it before inspecting
     /// [`Document::package`] if the document was modified.
     pub fn flush(&mut self) -> Result<()> {
+        let pending = std::mem::take(&mut self.shared.root_namespaces);
+        if !pending.is_empty() {
+            declare_root_namespaces(&pending, &self.shared.main_part, &mut self.main.extra_attrs);
+            if let Some(t) = self.shared.comments.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            if let Some(t) = self.shared.footnotes.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            if let Some(t) = self.shared.endnotes.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            for h in &mut self.headers {
+                declare_root_namespaces(&pending, &h.part.name, &mut h.part.value.extra_attrs);
+            }
+        }
         let pkg = &mut self.shared.package;
         if self.main_dirty {
             let ty = pkg
@@ -973,6 +995,26 @@ fn read_typed<T: openxml_xml::XmlRead>(
             dirty: false,
         }),
     )
+}
+
+/// Declares on a part's root the namespaces queued for it, unless the
+/// prefix is already bound there.
+fn declare_root_namespaces(
+    pending: &[(PartName, Ns)],
+    part: &PartName,
+    attrs: &mut Vec<openxml_xml::RawAttribute>,
+) {
+    for (_, ns) in pending.iter().filter(|(p, _)| p == part) {
+        let bound = attrs
+            .iter()
+            .any(|a| a.is_namespace_declaration() && &*a.name.local == ns.prefix());
+        if !bound {
+            attrs.push(openxml_xml::RawAttribute::namespace_declaration(
+                ns.prefix(),
+                ns.uri(),
+            ));
+        }
+    }
 }
 
 fn flush_typed<T: openxml_xml::XmlWrite>(

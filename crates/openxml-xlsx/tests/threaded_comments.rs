@@ -90,7 +90,9 @@ fn threads_are_written_as_excel_writes_them() {
         sheet.add_threaded_comment("D4", "Cy", "Second thread").unwrap();
         (id, first, second)
     };
-    let pkg = Package::from_bytes(&wb.to_bytes().unwrap()).unwrap();
+    let bytes = wb.to_bytes().unwrap();
+    openxml_testkit::keep_office_sample("xlsx-threaded-comments.xlsx", &bytes);
+    let pkg = Package::from_bytes(&bytes).unwrap();
     common::assert_valid(&pkg);
 
     let back = common::reopen(&mut wb);

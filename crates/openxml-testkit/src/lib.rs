@@ -27,6 +27,20 @@ pub fn fixture(name: &str) -> PathBuf {
     workspace_root().join("fixtures").join(name)
 }
 
+/// Directory of the files written for the manual check in Office
+/// (Definition of Done, item 9): `target/office-samples`.
+pub fn office_samples_dir() -> PathBuf {
+    workspace_root().join("target/office-samples")
+}
+
+/// Keeps a file produced by a test in [`office_samples_dir`], to be opened
+/// in Office at the end of a phase.
+pub fn keep_office_sample(name: &str, bytes: &[u8]) {
+    let dir = office_samples_dir();
+    std::fs::create_dir_all(&dir).expect("create the samples directory");
+    std::fs::write(dir.join(name), bytes).expect("write the sample");
+}
+
 fn xmllint_available() -> bool {
     Command::new("xmllint")
         .arg("--version")

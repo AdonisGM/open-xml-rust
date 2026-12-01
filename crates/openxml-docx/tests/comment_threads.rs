@@ -113,7 +113,9 @@ fn replies_and_done_state_are_written_as_word_does() {
     // ECMA-376 consumers still see every reply on the commented range.
     assert_eq!(by_id(first).anchored_text.as_deref(), Some("brown fox"));
 
-    let pkg = Package::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    let bytes = doc.to_bytes().unwrap();
+    openxml_testkit::keep_office_sample("docx-comment-replies.docx", &bytes);
+    let pkg = Package::from_bytes(&bytes).unwrap();
     let main = pkg.main_part().unwrap();
     let ex_parts = pkg.related_parts(Some(&main), ms_rel_types::COMMENTS_EXTENDED);
     assert_eq!(ex_parts.len(), 1);
