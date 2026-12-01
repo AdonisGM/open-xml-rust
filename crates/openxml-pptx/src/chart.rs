@@ -211,7 +211,44 @@ fn chart_ids(tree: &pml::CT_GroupShape, out: &mut Vec<String>) {
     }
 }
 
+fn smart_art_ids(tree: &pml::CT_GroupShape, out: &mut Vec<(String, Option<String>)>) {
+    for item in &tree.choice {
+        match item {
+            pml::CT_GroupShape_Choice::GraphicFrame(frame) => {
+                if let Some(ids) = frame
+                    .graphic
+                    .as_ref()
+                    .and_then(|g| g.graphic_data.as_ref())
+                    .and_then(|d| openxml_core::smart_art::diagram_rel_ids_of(d))
+                {
+                    out.push(ids);
+                }
+            }
+            pml::CT_GroupShape_Choice::GrpSp(group) => smart_art_ids(group, out),
+            _ => {}
+        }
+    }
+}
+
 impl Presentation {
+    /// The SmartArt diagrams of slide `index`, in drawing order (including
+    /// diagrams inside groups).
+    pub fn slide_smart_art(&self, index: usize) -> Result<Vec<openxml_core::smart_art::SmartArt>> {
+        let slide = self
+            .slides
+            .get(index)
+            .ok_or_else(|| Error::NotFound(format!("slide {index}")))?;
+        let mut ids = Vec::new();
+        if let Some(tree) = slide.data.c_sld.as_ref().and_then(|c| c.sp_tree.as_ref()) {
+            smart_art_ids(tree, &mut ids);
+        }
+        ids.iter()
+            .map(|(dm, lo)| {
+                openxml_core::smart_art::read_smart_art(&self.package, &slide.part, dm, lo.as_deref())
+            })
+            .collect()
+    }
+
     /// The Office 2016 charts of slide `index`, in drawing order (including
     /// charts inside groups).
     pub fn slide_charts_ex(&self, index: usize) -> Result<Vec<ChartExInfo>> {

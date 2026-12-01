@@ -236,6 +236,34 @@ impl Document {
         Ok(p)
     }
 
+    /// The SmartArt diagrams of the document body, in reading order.
+    pub fn smart_art(&self) -> Result<Vec<openxml_core::smart_art::SmartArt>> {
+        let mut ids = Vec::new();
+        walk::walk_blocks_ref(&self.body().block_level_elts, &mut |p: &wml::CT_P| {
+            for r in text::runs(&p.p_content) {
+                for c in &r.run_inner_content {
+                    if let wml::EG_RunInnerContent::Drawing(d) = c {
+                        ids.extend(
+                            frames(d)
+                                .into_iter()
+                                .filter_map(|f| f.data.and_then(openxml_core::smart_art::diagram_rel_ids_of)),
+                        );
+                    }
+                }
+            }
+        });
+        ids.iter()
+            .map(|(dm, lo)| {
+                openxml_core::smart_art::read_smart_art(
+                    &self.shared.package,
+                    &self.shared.main_part,
+                    dm,
+                    lo.as_deref(),
+                )
+            })
+            .collect()
+    }
+
     /// The Office 2016 charts of the document body, in reading order.
     pub fn charts_ex(&self) -> Result<Vec<ChartExInfo>> {
         let main = &self.shared.main_part;

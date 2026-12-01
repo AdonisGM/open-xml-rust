@@ -71,3 +71,8 @@ an ISO Strict document).
 
 Mail merge, from `TestFiles` (Word): `mailmerge.docx` (an e-mail merge on
 Outlook contacts).
+
+SmartArt, from `TestDataStorage/v2FxTestFiles/presentation` and
+`.../wordprocessing/smart art`: `SmartArt_OrgChart1.pptx` (PowerPoint, an
+organization chart with an assistant), `SmartArt.docx` (Word, four
+diagrams).

@@ -6,7 +6,8 @@
 //! * [`units`] — lengths in EMU/twips/points and font sizes;
 //! * [`id`] — GUIDs and random identifiers;
 //! * [`image`] — image format and size detection;
-//! * [`properties`] — custom and extended document properties.
+//! * [`properties`] — custom and extended document properties;
+//! * [`smart_art`] — SmartArt diagrams (nodes and text).
 
 #![warn(missing_docs)]
 
@@ -15,6 +16,7 @@ pub mod id;
 pub mod image;
 pub mod part;
 pub mod properties;
+pub mod smart_art;
 pub mod units;
 
 pub use error::{Error, Result};

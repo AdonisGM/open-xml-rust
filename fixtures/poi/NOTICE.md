@@ -34,3 +34,6 @@ glossary holds eleven placeholder building blocks).
 
 Added for mail merge (Word): `52449.docx` (a form letter with simple and
 complex merge fields on a text file data source).
+
+Added for SmartArt (PowerPoint): `SmartArt.pptx` (a diagram whose nodes
+still show their placeholders).
