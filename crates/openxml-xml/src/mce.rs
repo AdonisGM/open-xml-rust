@@ -25,6 +25,28 @@
 //! namespaces, §3.1) and the *markup configuration* (application-defined
 //! extension elements, §3.3); [`Config::ecma376`] describes a consumer of
 //! ECMA-376 without any vendor extension.
+//!
+//! ```
+//! use openxml_xml::mce::{self, Config};
+//!
+//! let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+//!     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+//!     xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14">
+//!   <w:body><w:p w14:paraId="1A2B3C4D"/>
+//!     <mc:AlternateContent>
+//!       <mc:Choice Requires="w14"><w:p><w:r><w:t>new</w:t></w:r></w:p></mc:Choice>
+//!       <mc:Fallback><w:p><w:r><w:t>old</w:t></w:r></w:p></mc:Fallback>
+//!     </mc:AlternateContent></w:body></w:document>"#;
+//! // An ECMA-376 consumer drops the ignorable w14 markup and takes the Fallback.
+//! let out = mce::process_xml(xml, &Config::ecma376())?;
+//! assert!(out.issues.is_empty());
+//! assert!(out.xml.contains("old") && !out.xml.contains("new") && !out.xml.contains("paraId"));
+//! // A Word 2010 consumer keeps w14 and takes the Choice.
+//! let w2010 = Config::ecma376().understand("http://schemas.microsoft.com/office/word/2010/wordml");
+//! let out = mce::process_xml(xml, &w2010)?;
+//! assert!(out.xml.contains("new") && out.xml.contains("paraId"));
+//! # Ok::<(), openxml_xml::Error>(())
+//! ```
 
 use std::collections::HashSet;
 use std::fmt;
@@ -307,6 +329,19 @@ pub fn process_xml(xml: &str, config: &Config) -> Result<ProcessedXml> {
 /// the attributes of the part's root element), used to resolve the prefixes
 /// of `Requires`; declarations on `ac` and on each `Choice` are taken into
 /// account as well. A prefix that cannot be resolved is not understood.
+///
+/// ```
+/// use openxml_xml::mce::{self, Config};
+/// use openxml_xml::{Ns, RawAttribute, RawElement};
+///
+/// let ac = RawElement::parse(r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+///   <mc:Choice Requires="p14"><p14:x xmlns:p14="urn:p14"/></mc:Choice>
+///   <mc:Fallback><fallback/></mc:Fallback></mc:AlternateContent>"#)?;
+/// let root = [RawAttribute::namespace_declaration("p14", "http://schemas.microsoft.com/office/powerpoint/2010/main")];
+/// let branch = mce::selected_branch(&ac, &Config::ecma376(), &root).unwrap();
+/// assert!(branch.name.is(Ns::MC, "Fallback"));
+/// # Ok::<(), openxml_xml::Error>(())
+/// ```
 pub fn selected_branch<'a>(
     ac: &'a RawElement,
     config: &Config,
@@ -354,6 +389,15 @@ pub fn selected_branch<'a>(
 ///
 /// The `mc` namespace is declared if needed, existing `mc:Ignorable` tokens
 /// keep their order, and no token is added twice.
+///
+/// ```
+/// use openxml_xml::{mce, Ns, RawElement};
+///
+/// let mut root = RawElement::new(Ns::W, "document");
+/// let prefix = mce::declare_ignorable(&mut root.attributes, "w14", "http://schemas.microsoft.com/office/word/2010/wordml");
+/// assert_eq!(prefix, "w14");
+/// assert_eq!(root.attr(Ns::MC, "Ignorable"), Some("w14"));
+/// ```
 pub fn declare_ignorable(attrs: &mut Vec<RawAttribute>, prefix: &str, uri: &str) -> String {
     let bound = |attrs: &[RawAttribute], p: &str| {
         attrs

@@ -35,6 +35,12 @@ your implementation, with or without modification, any schemas, IDLs, or
 code samples that are included in the documentation." These schemas are
 distributed on that basis.
 
+`spec-index.json` (written by `tools/ms_schemas.py docs`) quotes the first
+paragraph of the description of each element, attribute and type from the
+same documents, for the generated documentation; it is distributed under the
+same notice ("distribute portions of it … in your documentation as
+necessary to properly document the implementation").
+
 ## Modifications
 
 The schemas are the text of the published pages with these changes, all

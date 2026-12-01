@@ -128,6 +128,19 @@ impl<T: XmlRead> ElementDef<T> {
     /// Returns the value and the mismatches and non-conformances found.
     ///
     /// [`ElementDef::parse`] keeps that markup instead, for lossless editing.
+    ///
+    /// ```
+    /// use openxml_xml::{ElementDef, Ns, RawElement, mce::Config};
+    ///
+    /// const DOC: ElementDef<RawElement> = ElementDef::new(Ns::W, "document", &[Ns::W]);
+    /// let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ///   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    ///   xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14" w14:x="1"/>"#;
+    /// let (doc, issues) = DOC.parse_processed(xml, &Config::ecma376())?;
+    /// assert!(issues.is_empty());
+    /// assert!(doc.attributes.iter().all(|a| a.is_namespace_declaration()));
+    /// # Ok::<(), openxml_xml::Error>(())
+    /// ```
     pub fn parse_processed(
         &self,
         xml: &str,
@@ -143,6 +156,19 @@ impl<T: XmlRead> ElementDef<T> {
     /// raw XML (`extra_children`, an `Other` variant, `xsd:any` content or
     /// the branch of an `mc:AlternateContent`) becomes a typed value.
     /// Fails if the element has another name or does not parse.
+    ///
+    /// ```
+    /// use openxml_xml::{ElementDef, Ns, RawElement};
+    ///
+    /// // Generated code provides definitions such as
+    /// // `openxml_schema::w14::elements::CHECKBOX`; any `XmlRead` type works.
+    /// const P: ElementDef<RawElement> = ElementDef::new(Ns::W, "p", &[Ns::W]);
+    /// let raw = RawElement::parse(r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#)?;
+    /// let typed = P.from_raw(&raw)?;
+    /// assert_eq!(P.to_raw(&typed).name, raw.name);
+    /// assert!(P.from_raw(&RawElement::new(Ns::W, "r")).is_err());
+    /// # Ok::<(), openxml_xml::Error>(())
+    /// ```
     pub fn from_raw(&self, raw: &RawElement) -> Result<T> {
         if !raw.name.is(self.ns, self.local) {
             return Err(Error::UnexpectedRoot {
@@ -165,6 +191,17 @@ impl<T: XmlWrite> ElementDef<T> {
 /// A global element whose content is a simple type (such as `x14:id` or
 /// `wp14:pctPosHOffset`), the counterpart of [`ElementDef`] for elements
 /// that have no attributes or child elements.
+///
+/// ```
+/// use openxml_xml::{Ns, SimpleElementDef};
+///
+/// // Generated code provides definitions such as `openxml_schema::x14::elements::ID`.
+/// const OFFSET: SimpleElementDef<i32> = SimpleElementDef::new(Ns::WP14, "pctPosHOffset");
+/// let xml = r#"<wp14:pctPosHOffset xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing">5900</wp14:pctPosHOffset>"#;
+/// assert_eq!(OFFSET.parse(xml)?, 5900);
+/// assert_eq!(OFFSET.from_raw(&OFFSET.to_raw(&-20))?, -20);
+/// # Ok::<(), openxml_xml::Error>(())
+/// ```
 pub struct SimpleElementDef<T> {
     ns: Ns,
     local: &'static str,
@@ -250,6 +287,21 @@ impl<T: XmlValue> SimpleElementDef<T> {
 /// attributes such as `w14:paraId` are not part of the ECMA-376 types they
 /// appear on, so they live in the `extra_attrs` of those types. A
 /// descriptor reads and writes them with their schema type.
+///
+/// ```
+/// use openxml_xml::{AttrDef, Ns, RawAttribute};
+///
+/// // Generated code provides descriptors such as
+/// // `openxml_schema::w14::attributes::PARA_ID`.
+/// const LEVEL: AttrDef<u32> = AttrDef::new(Ns::W14, "level");
+/// let mut attrs: Vec<RawAttribute> = Vec::new();
+/// LEVEL.set(&mut attrs, &3);
+/// assert_eq!(LEVEL.raw(&attrs), Some("3"));
+/// assert_eq!(LEVEL.get(&attrs).unwrap()?, 3);
+/// assert!(LEVEL.remove(&mut attrs));
+/// assert!(LEVEL.get(&attrs).is_none());
+/// # Ok::<(), openxml_xml::Error>(())
+/// ```
 pub struct AttrDef<T> {
     ns: Ns,
     local: &'static str,
@@ -535,6 +587,16 @@ pub mod rt {
 
     /// Runs `f` and counts the content typed readers keep as raw XML while
     /// it runs (on this thread). Nested calls count into the innermost.
+    ///
+    /// ```
+    /// use openxml_xml::{rt, read_document, RawElement};
+    ///
+    /// // A RawElement keeps everything raw by design and is not counted;
+    /// // generated types report what their schema does not describe.
+    /// let (value, census) = rt::census(|| read_document::<RawElement>("<a x='1'><b/></a>").unwrap());
+    /// assert_eq!(census.total(), 0);
+    /// assert_eq!(value.elements().count(), 1);
+    /// ```
     pub fn census<R>(f: impl FnOnce() -> R) -> (R, Census) {
         struct Active;
         impl Drop for Active {

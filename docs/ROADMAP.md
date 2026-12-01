@@ -153,10 +153,20 @@ whether group members that share a name with different types (w14
   several types (`w16cid:durableId`, hexadecimal or decimal on `w:num`);
   doc comments from 835 description pages ([MS-XLSX] has no per-namespace
   pages: Excel modules cite their schema section only).
-* **Schema repairs** (all in `schemas/microsoft/README.md`, each backed by
-  Office output and the Open XML SDK model): `wne:txbxContent` reference
-  dropped, attribute forms of `cx:autoUpdate` and `c16r3` `val`, missing
-  global elements `xne:macrosheet` and eight change-tracking monikers.
+* **Schema repairs** (all in `schemas/microsoft/README.md`), with what backs
+  each one:
+  * `wne:txbxContent` reference dropped — the namespace is unpublished and
+    Word writes `w:txbxContent` (fixtures); no SDK evidence either way;
+  * `cx:autoUpdate` qualified — Word's output and the SDK model agree;
+  * `c16r3` `val` unqualified — PowerPoint's output only (three Apache POI
+    files); the SDK models it qualified, as the published schema does;
+  * `xne:macrosheet` and eight change-tracking monikers declared — Office's
+    output and the SDK model.
+* **Validation relaxations.** Extension elements are validated standalone,
+  without the attachment points they hold (checked as instances of their
+  own), without markup-compatibility attributes (a consumer processes them
+  away) and without `xml:space` (Excel writes it on `xltc:text`, whose
+  schema does not declare it).
 * **Gate, on the fixtures (CI)**: 13 Office-authored files added
   (`fixtures/poi/NOTICE.md`) so that every extension namespace Office used
   in the corpus appears; every attachment point has a generated type, reads
@@ -190,6 +200,14 @@ here instead and done in one pass later.
 - `schemas/microsoft` and the tooling in the contributor docs.
 - Reference: the extension modules (115), `SimpleElementDef`, the corpus
   commands (`OPENXML_CORPUS=… cargo test … --ignored`).
+
+- The API reference published with the site (`docs.yml`) is 315 MB of
+  rustdoc (165 MB for `openxml-schema`), within the 1 GB Pages limit;
+  docs.rs is the better host once the crates are published.
+
+Doctests are not deferred: every public API added since phase 1 has one
+(`mce`, `AttrDef`, `SimpleElementDef`, `ElementDef::from_raw` / `to_raw` /
+`parse_processed`, `rt::census`).
 
 ## Definition of Done
 
