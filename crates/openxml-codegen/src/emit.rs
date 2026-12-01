@@ -37,6 +37,13 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
                 m.ns, g.local, m.name, g.const_name
             );
         }
+        for g in &m.simple_globals {
+            let _ = writeln!(
+                root,
+                "        (Ns::{}, {:?}) => {{ let d = {}::elements::{}; d.parse(xml).map(|v| d.to_xml(&v)) }}",
+                m.ns, g.local, m.name, g.const_name
+            );
+        }
     }
     root.push_str("        _ => return None,\n    })\n}\n");
     // The extension namespaces compiled in, and attribute checks across
@@ -81,6 +88,11 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
             m.globals
                 .iter()
                 .map(move |g| format!("(Ns::{}, {:?})", m.ns, g.local))
+                .chain(
+                    m.simple_globals
+                        .iter()
+                        .map(move |g| format!("(Ns::{}, {:?})", m.ns, g.local)),
+                )
         })
         .collect();
     root.push_str(&if pats.is_empty() {
@@ -132,6 +144,14 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
             let _ = writeln!(
                 root,
                 "        (Ns::{}, {:?}) => {{ let d = {}::elements::{}; d.parse(xml).map(|v| d.validate(&v)) }}",
+                m.ns, g.local, m.name, g.const_name
+            );
+        }
+        // A simple-typed element has nothing required beyond a valid value.
+        for g in &m.simple_globals {
+            let _ = writeln!(
+                root,
+                "        (Ns::{}, {:?}) => {}::elements::{}.parse(xml).map(|_| Vec::new()),",
                 m.ns, g.local, m.name, g.const_name
             );
         }
@@ -243,10 +263,22 @@ fn emit_module(m: &Module) -> String {
     for e in &m.enums {
         emit_enum(&mut o, e);
     }
-    if !m.globals.is_empty() {
+    if !m.globals.is_empty() || !m.simple_globals.is_empty() {
         o.line("/// Global elements of this schema. Each can be the root of a document part.");
         o.line("pub mod elements {");
         o.line("    use super::*;");
+        for g in &m.simple_globals {
+            o.line("");
+            o.doc("    ", &g.doc);
+            let _ = writeln!(
+                o.buf,
+                "    pub const {}: SimpleElementDef<{}> = SimpleElementDef::new(Ns::{}, {});",
+                g.const_name,
+                o.value(&g.ty),
+                m.ns,
+                lit(&g.local)
+            );
+        }
         for g in &m.globals {
             o.line("");
             o.doc("    ", &g.doc);
@@ -293,12 +325,19 @@ fn emit_module(m: &Module) -> String {
         o.line("    /// (`None` if this module has no such attribute).");
         o.line("    pub fn is_valid(local: &str, value: &str) -> Option<bool> {");
         o.line("        match local {");
+        let mut by_local: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for a in &m.attributes {
+            by_local.entry(a.local.as_str()).or_default().push(format!(
+                "<{} as XmlValue>::parse_xml(value).is_some()",
+                o.value(&a.ty)
+            ));
+        }
+        for (local, checks) in &by_local {
             let _ = writeln!(
                 o.buf,
-                "            {} => Some(<{} as XmlValue>::parse_xml(value).is_some()),",
-                lit(&a.local),
-                o.value(&a.ty)
+                "            {} => Some({}),",
+                lit(local),
+                checks.join(" || ")
             );
         }
         o.line("            _ => None,");

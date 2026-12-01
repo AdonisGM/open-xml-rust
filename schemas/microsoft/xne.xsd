@@ -28,4 +28,5 @@
   <xsd:element name="f" type="x:ST_Formula"/>
   <xsd:element name="ref" type="CT_Ref"/>
   <xsd:element name="sqref" type="CT_Sqref"/>
+  <xsd:element name="macrosheet" type="x:CT_Macrosheet"/>
 </xsd:schema>

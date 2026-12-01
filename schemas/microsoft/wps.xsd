@@ -2,11 +2,9 @@
   <xsd:import schemaLocation="../transitional/dml-main.xsd" namespace="http://schemas.openxmlformats.org/drawingml/2006/main"/>
   <xsd:import schemaLocation="../transitional/shared-relationshipReference.xsd" namespace="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/>
   <xsd:import schemaLocation="../transitional/wml.xsd" namespace="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>
-  <xsd:import schemaLocation="oartWordNonEcmaShapeTextbox.xsd" namespace="http://schemas.microsoft.com/office/word/2006/wordml"/>
   <xsd:complexType name="CT_TextboxInfo">
     <xsd:sequence>
       <xsd:element ref="w12:txbxContent" minOccurs="0" maxOccurs="1"/>
-      <xsd:element ref="wne:txbxContent" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="extLst" type="a:CT_OfficeArtExtensionList" minOccurs="0" maxOccurs="1"/>
     </xsd:sequence>
     <xsd:attribute name="id" type="xsd:unsignedShort" use="optional" default="0"/>

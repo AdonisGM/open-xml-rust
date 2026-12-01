@@ -52,7 +52,7 @@
   </xsd:complexType>
   <xsd:complexType name="CT_ExternalData">
     <xsd:attribute ref="r:id" use="required"/>
-    <xsd:attribute name="autoUpdate" type="xsd:boolean" use="optional"/>
+    <xsd:attribute name="autoUpdate" form="qualified" type="xsd:boolean" use="optional"/>
   </xsd:complexType>
   <xsd:simpleType name="ST_FormulaDirection">
     <xsd:restriction base="xsd:string">

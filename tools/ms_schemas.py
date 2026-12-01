@@ -86,6 +86,51 @@ RESTRICTION_BASE_MOVES = {
     (DML, "ST_Percentage"): (DML, "ST_PercentageDecimal"),
 }
 
+# Namespaces referenced by the published schemas but not published in any of
+# the four documents. Optional element references to them are removed (the
+# Word 2006 namespace's txbxContent is an alternative to w:txbxContent, which
+# is what Word writes); other references stay unresolved.
+UNPUBLISHED = {"http://schemas.microsoft.com/office/word/2006/wordml"}
+
+# Local attributes whose form (qualified or not) differs between the
+# published schema (attributeFormDefault) and what Office writes:
+# (namespace, complex type, attribute) → form.
+ATTRIBUTE_FORMS = {
+    # <cx:externalData r:id="…" cx:autoUpdate="0"/> (Word, fixtures/poi/chartex.docx;
+    # the Open XML SDK models it qualified too).
+    ("http://schemas.microsoft.com/office/drawing/2014/chartex", "CT_ExternalData", "autoUpdate"): "qualified",
+    # <c16r3:dispNaAsBlank val="1"/> (PowerPoint, Apache POI test file
+    # chart-picture-bg.pptx); the schema's attributeFormDefault is qualified.
+    ("http://schemas.microsoft.com/office/drawing/2017/03/chart", "CT_BooleanFalse", "val"): "unqualified",
+}
+
+# Global elements Office writes that the published schema does not declare:
+# namespace → [(name, type namespace, type)].
+ADDED_ELEMENTS = {
+    # Excel writes the macro sheet part (Excel 4.0 macros) as
+    # <xm:macrosheet> with the content of ECMA-376's CT_Macrosheet (Apache
+    # POI test files 64420.xlsm, xlmmacro.xlsm); the Open XML SDK declares it.
+    "http://schemas.microsoft.com/office/excel/2006/main": [
+        ("macrosheet", "http://schemas.openxmlformats.org/spreadsheetml/2006/main", "CT_Macrosheet"),
+    ],
+    # PowerPoint writes monikers in the strict wildcards of the change-tracking
+    # moniker lists (<pc:docMkLst><pc:docMk/></pc:docMkLst>, Apache POI test
+    # file table-with-different-font-colors.pptx); the types are published,
+    # the global elements are not (the Open XML SDK declares them).
+    "http://schemas.microsoft.com/office/powerpoint/2013/main/command": [
+        ("docMk", "http://schemas.microsoft.com/office/powerpoint/2013/main/command", "CT_DocumentMoniker"),
+        ("sldMk", "http://schemas.microsoft.com/office/powerpoint/2013/main/command", "CT_SlideMoniker"),
+    ],
+    "http://schemas.microsoft.com/office/drawing/2013/main/command": [
+        ("spMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_ShapeMoniker"),
+        ("grpSpMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_GroupShapeMoniker"),
+        ("graphicFrameMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_GraphicFrameMoniker"),
+        ("cxnSpMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_ConnectorMoniker"),
+        ("picMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_PictureMoniker"),
+        ("inkMk", "http://schemas.microsoft.com/office/drawing/2013/main/command", "CT_InkMoniker"),
+    ],
+}
+
 APPENDIX = re.compile(r"^\d+ Appendix A: Full XML Schemas?$")
 SECTION = re.compile(r"^(\d+(?:\.\d+)+) (\S+) Schema$")
 
@@ -249,6 +294,73 @@ def add_missing_imports(xsd: str) -> Tuple[str, List[str]]:
     at = imports[-1].end() if imports else ROOT_START.search(xsd).end()
     added = "".join(f'\n  <xsd:import namespace="{u}"/>' for u in needed)
     return xsd[:at] + added + xsd[at:], needed
+
+
+def set_attribute_forms(xsd: str, namespace: str) -> Tuple[str, int]:
+    """Sets the `form` of the local attributes of ATTRIBUTE_FORMS. Returns the
+    new text and the number of attributes changed."""
+    count = 0
+    for (ns, ctype, attr), form in ATTRIBUTE_FORMS.items():
+        if ns != namespace:
+            continue
+        m = re.search(rf'<xsd:complexType name="{re.escape(ctype)}">.*?</xsd:complexType>', xsd, re.S)
+        if not m:
+            raise SchemaError(f"{ctype} not found")
+        block = m.group(0)
+        new_block, n = re.subn(rf'<xsd:attribute name="{re.escape(attr)}"(?![^>]*\bform=)', f'<xsd:attribute name="{attr}" form="{form}"', block)
+        if n != 1:
+            raise SchemaError(f"{ctype}/@{attr} not found once")
+        xsd = xsd[: m.start()] + new_block + xsd[m.end():]
+        count += 1
+    return xsd, count
+
+
+def add_elements(xsd: str, namespace: str) -> Tuple[str, List[str]]:
+    """Declares the global elements of ADDED_ELEMENTS (the type's namespace
+    must already be declared and imported). Returns the new text and the
+    names added."""
+    added = []
+    decls = root_declarations(xsd)
+    for name, type_ns, type_name in ADDED_ELEMENTS.get(namespace, []):
+        prefix = next((p for p, u in decls.items() if u == type_ns and p), None)
+        if prefix is None and decls.get("") == type_ns:
+            prefix = ""
+        if prefix is None:
+            raise SchemaError(f"{name}: {type_ns} is not declared")
+        if re.search(rf'^\s*<xsd:element name="{re.escape(name)}"', xsd, re.M):
+            raise SchemaError(f"{name} is already declared")
+        end = xsd.rindex("</xsd:schema>")
+        qname = f"{prefix}:{type_name}" if prefix else type_name
+        xsd = xsd[:end] + f'  <xsd:element name="{name}" type="{qname}"/>\n' + xsd[end:]
+        added.append(name)
+    return xsd, added
+
+
+def drop_unpublished_references(xsd: str) -> Tuple[str, int]:
+    """Removes optional element references (minOccurs="0") to UNPUBLISHED
+    namespaces and their imports. A required reference is an error."""
+    decls = all_declarations(xsd)
+    count = 0
+
+    def fix(m):
+        nonlocal count
+        tag = m.group(0)
+        ref = re.search(r'\bref="([^"]*)"', tag)
+        if not ref:
+            return tag
+        prefix, _, _ = ref.group(1).rpartition(":")
+        if decls.get(prefix, "") not in UNPUBLISHED:
+            return tag
+        if 'minOccurs="0"' not in tag:
+            raise SchemaError(f"required reference to an unpublished namespace: {tag.strip()}")
+        count += 1
+        return "\x00"
+
+    out = re.sub(r"<xsd:element\b[^>]*/>", fix, xsd)
+    if count:
+        out = re.sub(r"<xsd:import\b[^>]*/>", lambda m: "\x00" if any(f'namespace="{u}"' in m.group(0) for u in UNPUBLISHED) else m.group(0), out)
+    out = re.sub(r"[ \t]*\x00[ \t]*\n?", "", out)
+    return out, count
 
 
 KINDS = {"complexType": "type", "simpleType": "type", "element": "element", "attribute": "attribute", "group": "group", "attributeGroup": "attributeGroup"}
@@ -507,6 +619,15 @@ def run_fetch(docs: List[str], cache: Optional[str], out_dir: str) -> int:
         text, retargeted = retarget_restrictions(text)
         if retargeted:
             entry["retargeted_restrictions"] = retargeted
+        text, forms = set_attribute_forms(text, uri)
+        if forms:
+            entry["attribute_forms"] = forms
+        text, added_elements = add_elements(text, uri)
+        if added_elements:
+            entry["added_elements"] = added_elements
+        text, dropped = drop_unpublished_references(text)
+        if dropped:
+            entry["dropped_unpublished_references"] = dropped
         text, added = add_missing_imports(text)
         if added:
             entry["added_imports"] = added
@@ -614,7 +735,13 @@ def run_docs(prefixes: List[str], cache: Optional[str], out: str) -> int:
             pages += 1
             return fetch(url, cache)
 
-        new = spec_entries(doc, toc, meta["namespace"], prefix, fetch_page)
+        try:
+            new = spec_entries(doc, toc, meta["namespace"], prefix, fetch_page)
+        except (SchemaError, OSError) as e:
+            # One namespace without a description section must not stop the
+            # others; it is reported and documented by schema names only.
+            print(f"{prefix}: skipped ({e})")
+            continue
         print(f"{prefix}: {len(new)} entries")
         entries.extend(new)
     entries.sort(key=lambda e: (e["ns"], [int(x) for x in e["section"].split(".")]))

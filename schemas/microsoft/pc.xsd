@@ -318,4 +318,6 @@
     </xsd:sequence>
   </xsd:complexType>
   <xsd:element name="chgInfo" type="CT_ChangesInfo"/>
+  <xsd:element name="docMk" type="pc:CT_DocumentMoniker"/>
+  <xsd:element name="sldMk" type="pc:CT_SlideMoniker"/>
 </xsd:schema>

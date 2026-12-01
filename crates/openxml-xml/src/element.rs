@@ -162,6 +162,90 @@ impl<T: XmlWrite> ElementDef<T> {
     }
 }
 
+/// A global element whose content is a simple type (such as `x14:id` or
+/// `wp14:pctPosHOffset`), the counterpart of [`ElementDef`] for elements
+/// that have no attributes or child elements.
+pub struct SimpleElementDef<T> {
+    ns: Ns,
+    local: &'static str,
+    _type: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for SimpleElementDef<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for SimpleElementDef<T> {}
+
+impl<T> std::fmt::Debug for SimpleElementDef<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SimpleElementDef({{{}}}{})", self.ns.uri(), self.local)
+    }
+}
+
+impl<T> SimpleElementDef<T> {
+    /// Creates a definition (used by generated code).
+    pub const fn new(ns: Ns, local: &'static str) -> Self {
+        SimpleElementDef {
+            ns,
+            local,
+            _type: PhantomData,
+        }
+    }
+
+    /// Namespace of the element.
+    pub fn ns(&self) -> Ns {
+        self.ns
+    }
+
+    /// Local name of the element.
+    pub fn local(&self) -> &'static str {
+        self.local
+    }
+}
+
+impl<T: XmlValue> SimpleElementDef<T> {
+    /// Parses a document whose root must be this element. Attributes other
+    /// than namespace declarations and `xml:space`, child elements and text
+    /// that is not a valid value are errors.
+    pub fn parse(&self, xml: &str) -> Result<T> {
+        let mut r = XmlReader::new(xml);
+        let root = r.root()?;
+        if root.ns() != self.ns || root.local() != self.local {
+            return Err(Error::UnexpectedRoot {
+                expected: format!("{{{}}}{}", self.ns.uri(), self.local),
+                found: root.clark_name(),
+            });
+        }
+        match rt::read_simple::<T>(&mut r, &root)? {
+            Ok(v) => Ok(v),
+            Err(raw) => Err(Error::InvalidValue {
+                name: format!("{}:{}", self.ns.prefix(), self.local),
+                value: raw.to_xml(),
+            }),
+        }
+    }
+
+    /// Serializes a value as a complete XML document with this element as root.
+    pub fn to_xml(&self, value: &T) -> String {
+        let mut w = XmlWriter::with_declaration();
+        rt::write_simple(&mut w, self.ns, self.local, value);
+        w.finish()
+    }
+
+    /// Interprets a raw element as this element (see [`ElementDef::from_raw`]).
+    pub fn from_raw(&self, raw: &RawElement) -> Result<T> {
+        self.parse(&raw.to_xml())
+    }
+
+    /// Writes a value as a raw element with this element's name.
+    pub fn to_raw(&self, value: &T) -> RawElement {
+        RawElement::parse(&self.to_xml(value)).expect("the writer produces well-formed XML")
+    }
+}
+
 /// A global attribute that the typed model keeps as raw XML: extension
 /// attributes such as `w14:paraId` are not part of the ECMA-376 types they
 /// appear on, so they live in the `extra_attrs` of those types. A
@@ -684,6 +768,46 @@ mod tests {
         assert!(crate::compare::semantic_diff(&raw, &back).is_empty());
         let other = RawElement::parse(r#"<other id="4"/>"#).unwrap();
         assert!(matches!(def.from_raw(&other), Err(Error::UnexpectedRoot { .. })));
+    }
+
+    #[test]
+    fn simple_element_def_reads_and_writes_values() {
+        const COUNT: SimpleElementDef<u32> = SimpleElementDef::new(Ns::W, "count");
+        assert_eq!((COUNT.ns(), COUNT.local()), (Ns::W, "count"));
+        let xml = format!(
+            r#"<w:count xmlns:w="{}" xml:space="preserve">42</w:count>"#,
+            Ns::W.uri()
+        );
+        assert_eq!(COUNT.parse(&xml).unwrap(), 42);
+        let written = COUNT.to_xml(&7);
+        assert!(written.starts_with("<?xml"), "{written}");
+        assert_eq!(COUNT.parse(&written).unwrap(), 7);
+        let raw = COUNT.to_raw(&9);
+        assert!(raw.name.is(Ns::W, "count"));
+        assert_eq!(COUNT.from_raw(&raw).unwrap(), 9);
+        // Errors: another element, an invalid value, unexpected attributes.
+        assert!(matches!(
+            COUNT.parse(&format!(r#"<w:other xmlns:w="{}">1</w:other>"#, Ns::W.uri())),
+            Err(Error::UnexpectedRoot { .. })
+        ));
+        assert!(matches!(
+            COUNT.parse(&format!(r#"<w:count xmlns:w="{}">x</w:count>"#, Ns::W.uri())),
+            Err(Error::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            COUNT.parse(&format!(
+                r#"<w:count xmlns:w="{}" a="1">1</w:count>"#,
+                Ns::W.uri()
+            )),
+            Err(Error::InvalidValue { .. })
+        ));
+        assert!(COUNT.parse("<w:count").is_err());
+        #[allow(clippy::clone_on_copy)]
+        let copy = COUNT.clone();
+        assert_eq!(
+            format!("{copy:?}"),
+            format!("SimpleElementDef({{{}}}count)", Ns::W.uri())
+        );
     }
 
     #[test]

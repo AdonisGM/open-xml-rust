@@ -221,6 +221,7 @@ pub struct Lowerer<'a> {
     synthesized: HashMap<(usize, String), ValueType>,
     anonymous: HashMap<(usize, String), TypePath>,
     pending: Vec<(usize, String, xsd::ComplexType)>,
+    ambiguous_locals: Vec<String>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -256,6 +257,7 @@ impl<'a> Lowerer<'a> {
             synthesized: HashMap::new(),
             anonymous: HashMap::new(),
             pending: Vec::new(),
+            ambiguous_locals: Vec::new(),
         }
     }
 
@@ -993,10 +995,13 @@ impl<'a> Lowerer<'a> {
 
     fn lower_globals(&mut self, si: usize) {
         let mut elements = self.reg.schemas[si].elements.clone();
-        // In extension namespaces, the elements of global model groups too:
-        // Office references those groups from its own copies of the
-        // ECMA-376 types (e.g. `w14:EG_RPrOpenType` in `w:rPr`), so in
-        // documents they appear inside ECMA-376 elements.
+        // In extension namespaces, the locally declared elements too: Office
+        // writes them outside the types that declare them — the members of
+        // global model groups inside its own copies of the ECMA-376 types
+        // (`w14:ligatures` in `w:rPr`), others as the content of extension
+        // lists (`c16:uniqueId` in `c:ext`). A name declared locally with
+        // different types (w14 `conflictIns` in run and paragraph context)
+        // is ambiguous and gets no definition.
         if Ns::from_uri(self.target_ns(si)).is_some_and(Ns::is_extension) {
             fn walk(p: &Particle, out: &mut Vec<xsd::Element>) {
                 match p {
@@ -1004,30 +1009,75 @@ impl<'a> Lowerer<'a> {
                         decl: ElementRef::Local(e),
                         ..
                     } => out.push((**e).clone()),
-                    Particle::Sequence { items, .. } | Particle::Choice { items, .. } => {
-                        items.iter().for_each(|i| walk(i, out))
-                    }
+                    Particle::Sequence { items, .. }
+                    | Particle::Choice { items, .. }
+                    | Particle::All { items, .. } => items.iter().for_each(|i| walk(i, out)),
                     _ => {}
                 }
             }
-            let mut members = Vec::new();
-            for g in &self.reg.schemas[si].groups {
+            let schema = &self.reg.schemas[si];
+            let mut locals = Vec::new();
+            for g in &schema.groups {
                 if let Some(p) = &g.particle {
-                    walk(p, &mut members);
+                    walk(p, &mut locals);
                 }
             }
-            // A name used by several groups with different types (w14
-            // `conflictIns` in run and in paragraph context) keeps the first.
-            for m in members {
-                if m.qualified && !elements.iter().any(|e| e.name == m.name) {
-                    elements.push(m);
+            for ct in &schema.complex_types {
+                match &ct.content {
+                    Content::Particle(p)
+                    | Content::Extension {
+                        particle: Some(p), ..
+                    }
+                    | Content::Restriction {
+                        particle: Some(p), ..
+                    } => walk(p, &mut locals),
+                    _ => {}
+                }
+            }
+            let mut by_name: std::collections::BTreeMap<String, Vec<xsd::Element>> = Default::default();
+            for e in locals.into_iter().filter(|e| e.qualified) {
+                by_name.entry(e.name.clone()).or_default().push(e);
+            }
+            for (name, decls) in by_name {
+                if elements.iter().any(|e| e.name == name) {
+                    continue;
+                }
+                let same_type = decls.len() == 1
+                    || decls
+                        .iter()
+                        .all(|d| d.type_name.is_some() && d.type_name == decls[0].type_name);
+                if same_type {
+                    elements.push(decls[0].clone());
+                } else {
+                    self.ambiguous_locals
+                        .push(format!("{}:{name}", ns_by_ident(&self.modules[si].ns).prefix()));
                 }
             }
         }
+        let extension = Ns::from_uri(self.target_ns(si)).is_some_and(Ns::is_extension);
         let mut taken = Vec::new();
         for e in &elements {
-            let ElemType::Complex(ty) = self.elem_type(si, e, &format!("CT_{}", camel(&e.name))) else {
-                continue;
+            let ty = match self.elem_type(si, e, &format!("CT_{}", camel(&e.name))) {
+                ElemType::Complex(ty) => ty,
+                // Simple-typed globals of extension namespaces (x14:id,
+                // wp14:pctPosHOffset) appear as extension content too.
+                ElemType::Simple(v) if extension => {
+                    let const_name = unique(screaming(&e.name), &mut taken, false);
+                    let info = ElemInfo {
+                        ns: self.modules[si].ns.clone(),
+                        local: e.name.clone(),
+                        ty: ElemType::Simple(v.clone()),
+                    };
+                    let doc = vec![self.element_doc(&info)];
+                    self.modules[si].simple_globals.push(SimpleGlobal {
+                        const_name,
+                        local: e.name.clone(),
+                        ty: v,
+                        doc,
+                    });
+                    continue;
+                }
+                _ => continue,
             };
             let const_name = unique(screaming(&e.name), &mut taken, false);
             let info = ElemInfo {
@@ -1055,13 +1105,22 @@ impl<'a> Lowerer<'a> {
         let ns = self.modules[si].ns.clone();
         let extension = Ns::from_uri(self.target_ns(si)).is_some_and(Ns::is_extension);
         let mut taken = Vec::new();
-        let mut seen: Vec<String> = Vec::new();
+        let mut seen: Vec<(String, ValueType)> = Vec::new();
+        // A name declared with several types (w16cid `durableId`: hexadecimal
+        // as a global attribute, decimal in an attribute group used on
+        // `w:num`) gets one descriptor per type.
         let mut push = |this: &mut Self, local: &str, ty: ValueType, origin: String| {
-            if seen.iter().any(|s| s == local) {
+            if seen.iter().any(|(l, t)| l == local && *t == ty) {
                 return;
             }
-            seen.push(local.to_owned());
-            let const_name = unique(screaming(local), &mut taken, false);
+            let first = !seen.iter().any(|(l, _)| l == local);
+            seen.push((local.to_owned(), ty.clone()));
+            let wanted = if first {
+                screaming(local)
+            } else {
+                screaming(&format!("{local}_{}", origin.split('`').nth(1).unwrap_or("alt")))
+            };
+            let const_name = unique(wanted, &mut taken, false);
             let prefix = ns_by_ident(&ns).prefix();
             let mut doc = vec![format!("`{prefix}:{local}` attribute ({origin}).")];
             if let Some(e) = spec_prefix(&ns).and_then(|p| this.spec.attribute(p, local)) {
@@ -1210,7 +1269,10 @@ pub fn lower(reg: &Registry, spec: &SpecIndex) -> Crate {
         m.complex_types.sort_by(|a, b| a.name.cmp(&b.name));
         m.enums.sort_by(|a, b| a.name.cmp(&b.name));
     }
-    Crate { modules: l.modules }
+    Crate {
+        modules: l.modules,
+        ambiguous_extension_elements: l.ambiguous_locals,
+    }
 }
 
 #[cfg(test)]

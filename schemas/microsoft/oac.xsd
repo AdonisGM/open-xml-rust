@@ -251,4 +251,10 @@
     </xsd:sequence>
     <xsd:attribute name="chg" type="ST_GraphicFrameChangesBits" use="required"/>
   </xsd:complexType>
+  <xsd:element name="spMk" type="ac:CT_ShapeMoniker"/>
+  <xsd:element name="grpSpMk" type="ac:CT_GroupShapeMoniker"/>
+  <xsd:element name="graphicFrameMk" type="ac:CT_GraphicFrameMoniker"/>
+  <xsd:element name="cxnSpMk" type="ac:CT_ConnectorMoniker"/>
+  <xsd:element name="picMk" type="ac:CT_PictureMoniker"/>
+  <xsd:element name="inkMk" type="ac:CT_InkMoniker"/>
 </xsd:schema>

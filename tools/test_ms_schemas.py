@@ -228,6 +228,87 @@ class Repairs(unittest.TestCase):
         self.assertEqual(ms.add_missing_imports(out), (out, []))
 
 
+class AttributeForms(unittest.TestCase):
+    CX = "http://schemas.microsoft.com/office/drawing/2014/chartex"
+    C16R3 = "http://schemas.microsoft.com/office/drawing/2017/03/chart"
+
+    def test_sets_the_listed_forms(self):
+        xsd = """<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" attributeFormDefault="unqualified">
+  <xsd:complexType name="CT_Other">
+    <xsd:attribute name="autoUpdate" type="xsd:boolean"/>
+  </xsd:complexType>
+  <xsd:complexType name="CT_ExternalData">
+    <xsd:attribute ref="r:id" use="required"/>
+    <xsd:attribute name="autoUpdate" type="xsd:boolean" use="optional"/>
+  </xsd:complexType>
+</xsd:schema>"""
+        out, n = ms.set_attribute_forms(xsd, self.CX)
+        self.assertEqual(n, 1)
+        self.assertIn('<xsd:attribute name="autoUpdate" form="qualified" type="xsd:boolean" use="optional"/>', out)
+        self.assertIn('<xsd:complexType name="CT_Other">\n    <xsd:attribute name="autoUpdate" type="xsd:boolean"/>', out)
+        self.assertEqual(ms.set_attribute_forms(xsd, "urn:other"), (xsd, 0))
+        with self.assertRaisesRegex(ms.SchemaError, "not found"):
+            ms.set_attribute_forms("<xsd:schema/>", self.CX)
+        unq = '<xsd:schema><xsd:complexType name="CT_BooleanFalse"><xsd:attribute name="val" type="xsd:boolean"/></xsd:complexType></xsd:schema>'
+        self.assertIn('form="unqualified"', ms.set_attribute_forms(unq, self.C16R3)[0])
+
+
+class AddElements(unittest.TestCase):
+    XNE = "http://schemas.microsoft.com/office/excel/2006/main"
+
+    def test_declares_missing_globals(self):
+        xsd = f"""<xsd:schema xmlns:xsd="{ms.XSD}" xmlns:x="{ms.SML}" targetNamespace="{self.XNE}">
+  <xsd:element name="sqref" type="xsd:string"/>
+</xsd:schema>
+"""
+        out, added = ms.add_elements(xsd, self.XNE)
+        self.assertEqual(added, ["macrosheet"])
+        self.assertIn('  <xsd:element name="macrosheet" type="x:CT_Macrosheet"/>\n</xsd:schema>', out)
+        ms.check_schema(out, self.XNE)
+        self.assertEqual(ms.add_elements(xsd, "urn:other"), (xsd, []))
+        with self.assertRaisesRegex(ms.SchemaError, "already declared"):
+            ms.add_elements(out, self.XNE)
+        with self.assertRaisesRegex(ms.SchemaError, "is not declared"):
+            ms.add_elements(xsd.replace(f' xmlns:x="{ms.SML}"', ""), self.XNE)
+
+    def test_types_of_the_own_namespace_can_be_unprefixed(self):
+        pc = "http://schemas.microsoft.com/office/powerpoint/2013/main/command"
+        xsd = f'<xsd:schema xmlns:xsd="{ms.XSD}" xmlns="{pc}" targetNamespace="{pc}">\n</xsd:schema>\n'
+        out, added = ms.add_elements(xsd, pc)
+        self.assertEqual(added, ["docMk", "sldMk"])
+        self.assertIn('<xsd:element name="docMk" type="CT_DocumentMoniker"/>', out)
+
+
+class DropUnpublished(unittest.TestCase):
+    WNE = "http://schemas.microsoft.com/office/word/2006/wordml"
+
+    def test_removes_optional_references_and_the_import(self):
+        xsd = f"""<xsd:schema xmlns:xsd="{ms.XSD}" xmlns:w12="{ms.WML}" xmlns:wne="{self.WNE}" targetNamespace="urn:t">
+  <xsd:import schemaLocation="wml.xsd" namespace="{ms.WML}"/>
+  <xsd:import schemaLocation="oartWordNonEcmaShapeTextbox.xsd" namespace="{self.WNE}"/>
+  <xsd:complexType name="CT_TextboxInfo">
+    <xsd:sequence>
+      <xsd:element ref="w12:txbxContent" minOccurs="0" maxOccurs="1"/>
+      <xsd:element ref="wne:txbxContent" minOccurs="0" maxOccurs="1"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
+"""
+        out, n = ms.drop_unpublished_references(xsd)
+        self.assertEqual(n, 1)
+        self.assertNotIn("wne:txbxContent", out)
+        self.assertNotIn("oartWordNonEcmaShapeTextbox", out)
+        self.assertIn('<xsd:element ref="w12:txbxContent"', out)
+        self.assertEqual(out.count("\n"), xsd.count("\n") - 2)
+        ms.check_schema(out, "urn:t")
+        self.assertEqual(ms.drop_unpublished_references(out), (out, 0))
+
+    def test_a_required_reference_is_an_error(self):
+        xsd = f'<xsd:schema xmlns:xsd="{ms.XSD}" xmlns:wne="{self.WNE}"><xsd:element ref="wne:x"/></xsd:schema>'
+        with self.assertRaisesRegex(ms.SchemaError, "required reference"):
+            ms.drop_unpublished_references(xsd)
+
+
 class UnresolvedReferences(unittest.TestCase):
     def test_reports_missing_definitions_by_kind(self):
         base = '<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:b"><xsd:simpleType name="ST_A"><xsd:restriction base="xsd:string"/></xsd:simpleType><xsd:attribute name="g"/><xsd:element name="e"/></xsd:schema>'
@@ -254,15 +335,13 @@ class UnresolvedReferences(unittest.TestCase):
                 if name.endswith(".xsd"):
                     with open(os.path.join(path, name), encoding="utf-8") as f:
                         schemas[f"{d}/{name}"] = f.read()
-        # Known gaps (ROADMAP, phase 3): the W3C InkML schema used by the
-        # PowerPoint ink actions, and the Word 2006 namespace (wne) whose
-        # txbxContent the Word 2010 shapes reference; neither is published
-        # in the four documents.
+        # Known gap (ROADMAP, phase 3): the W3C InkML schema used by the
+        # PowerPoint ink actions is not published in the four documents.
         inkml = "{http://www.w3.org/2003/InkML}"
         expected = [("microsoft/iact.xsd", k, inkml + n) for k, n in [
             ("type", "CT_Matrix"), ("element", "trace"), ("element", "traceView"), ("element", "definitions"),
             ("type", "ST_StandardLengthUnits"), ("type", "ST_StandardTimeUnits")]]
-        expected.append(("microsoft/wps.xsd", "element", "{http://schemas.microsoft.com/office/word/2006/wordml}txbxContent"))
+
         self.assertEqual(sorted(ms.unresolved_references(schemas)), sorted(expected))
 
 

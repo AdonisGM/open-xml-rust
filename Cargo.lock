@@ -158,6 +158,7 @@ dependencies = [
  "openxml-opc",
  "openxml-testkit",
  "openxml-xml",
+ "roxmltree",
  "serde_json",
 ]
 

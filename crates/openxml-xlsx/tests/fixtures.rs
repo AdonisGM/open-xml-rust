@@ -342,9 +342,13 @@ fn edits_to_real_workbooks_persist_and_leave_the_rest_alone() {
         let mut wb = Workbook::open(&path).unwrap();
         let first = wb.worksheet_names()[0].clone();
         let before = all_values(&wb);
+        // Distinct from any default font (xssf-enum.xltx.xlsx has a bold
+        // default font, and a style equal to the default reports no font).
         let highlight = wb.add_style(
             &CellStyle::new()
                 .bold()
+                .italic()
+                .font_size(19.5)
                 .fill_color(openxml_xlsx::Color::Rgb(255, 255, 0)),
         );
         {
@@ -371,8 +375,8 @@ fn edits_to_real_workbooks_persist_and_leave_the_rest_alone() {
             back.cell_style(s.cell_style("AA1").unwrap().unwrap())
                 .unwrap()
                 .font
-                .unwrap()
-                .bold
+                .unwrap_or_else(|| panic!("{}: no font on the new style", path.display()))
+                .italic
         );
         assert_eq!(
             back.worksheet("Added by test")

@@ -89,20 +89,20 @@ pub mod attributes {
     /// (`None` if this module has no such attribute).
     pub fn is_valid(local: &str, value: &str) -> Option<bool> {
         match local {
-            "id" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "embed" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "link" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "dm" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "lo" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "qs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "cs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
             "blip" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "pict" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "href" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "topLeft" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
-            "topRight" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
             "bottomLeft" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
             "bottomRight" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "cs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "dm" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "embed" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "href" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "id" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "link" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "lo" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "pict" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "qs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "topLeft" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "topRight" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
             _ => None,
         }
     }

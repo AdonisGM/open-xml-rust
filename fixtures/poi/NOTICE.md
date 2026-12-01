@@ -10,3 +10,11 @@ Apache POI — Copyright The Apache Software Foundation.
 
 They are used only as test inputs: every XML part is read into the generated
 schema types, written back and compared with the original.
+
+Added in December 2026 (Apache POI commit b3f8696), all written by Microsoft
+Office, to cover the Microsoft extension namespaces (see `docs/ROADMAP.md`,
+phase 3): `SingleCellTable.xlsx`, `simple-monthly-budget.xlsx`,
+`table-with-different-font-colors.pptx`, `64759.xlsx`, `xlookup.xlsx`,
+`xssf-enum.xltx.xlsx`, `table-alignment.docx`, `ExcelPivotTableSample.xlsx`,
+`absolute-anchor-over-empty-sheet.xlsx`, `bug65551.pptx`,
+`chart-texture-bg.pptx`, `testComment.docx`, `64420.xlsm`.

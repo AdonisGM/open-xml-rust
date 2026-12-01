@@ -256,6 +256,7 @@
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/5a2048a5-7116-48a9-95b6-9c7b8e70ff44"
  },
  {
+  "attribute_forms": 1,
   "document": "MS-ODRAWXML",
   "fetched": "2026-12-01",
   "file": "c16r3.xsd",
@@ -292,6 +293,7 @@
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/a7bb9c01-d274-47ee-a16a-90e26877e8a4"
  },
  {
+  "attribute_forms": 1,
   "document": "MS-ODRAWXML",
   "fetched": "2026-12-01",
   "file": "cx.xsd",
@@ -382,6 +384,14 @@
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/b0e5b36b-68a8-4fd4-874c-e5e187ba574f"
  },
  {
+  "added_elements": [
+   "spMk",
+   "grpSpMk",
+   "graphicFrameMk",
+   "cxnSpMk",
+   "picMk",
+   "inkMk"
+  ],
   "document": "MS-ODRAWXML",
   "fetched": "2026-12-01",
   "file": "oac.xsd",
@@ -580,6 +590,10 @@
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/36179565-a686-4c4c-a074-7ed8b8808b7e"
  },
  {
+  "added_elements": [
+   "docMk",
+   "sldMk"
+  ],
   "document": "MS-PPTX",
   "fetched": "2026-12-01",
   "file": "pc.xsd",
@@ -894,6 +908,7 @@
  },
  {
   "document": "MS-ODRAWXML",
+  "dropped_unpublished_references": 1,
   "fetched": "2026-12-01",
   "file": "wps.xsd",
   "namespace": "http://schemas.microsoft.com/office/word/2010/wordprocessingShape",
@@ -902,9 +917,6 @@
   "prefix_source": "sdk",
   "section": "5.2",
   "sha256": "1e5ea8165cfc209b8f20b65c40dfbd37377e8595f96398865b593eeddc1b90b0",
-  "unresolved_imports": [
-   "http://schemas.microsoft.com/office/word/2006/wordml"
-  ],
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/f73ea06d-4749-4611-b20b-755df087eb21"
  },
  {
@@ -1249,6 +1261,9 @@
   "url": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/a5954858-15b3-4cde-98b3-670ea2710489"
  },
  {
+  "added_elements": [
+   "macrosheet"
+  ],
   "document": "MS-XLSX",
   "fetched": "2026-12-01",
   "file": "xne.xsd",

@@ -4201,76 +4201,76 @@ pub mod attributes {
     /// (`None` if this module has no such attribute).
     pub fn is_valid(local: &str, value: &str) -> Option<bool> {
         match local {
-            "bwmode" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
-            "bwpure" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
-            "bwnormal" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
-            "targetscreensize" => Some(<ST_ScreenSize as XmlValue>::parse_xml(value).is_some()),
-            "insetmode" => Some(<ST_InsetMode as XmlValue>::parse_xml(value).is_some()),
-            "spt" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
-            "wrapcoords" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "oned" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "regroupid" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
-            "doubleclicknotify" => {
-                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
-            }
-            "connectortype" => Some(<ST_ConnectorType as XmlValue>::parse_xml(value).is_some()),
-            "button" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "userhidden" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "forcedash" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "oleicon" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "ole" => Some(<crate::shared_types::ST_TrueFalseBlank as XmlValue>::parse_xml(value).is_some()),
-            "preferrelative" => {
-                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
-            }
-            "cliptowrap" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "clip" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "bullet" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "hr" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "hrstd" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "hrnoshade" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "hrpct" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
-            "hralign" => Some(<ST_HrAlign as XmlValue>::parse_xml(value).is_some()),
             "allowincell" => {
                 Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
             }
             "allowoverlap" => {
                 Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
             }
-            "userdrawn" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
-            "bordertopcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "borderleftcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "borderbottomcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "borderrightcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "connecttype" => Some(<ST_ConnectType as XmlValue>::parse_xml(value).is_some()),
-            "connectlocs" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "connectangles" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "master" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "extrusionok" => {
-                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
-            }
-            "href" => Some(<String as XmlValue>::parse_xml(value).is_some()),
             "althref" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "title" => Some(<String as XmlValue>::parse_xml(value).is_some()),
-            "singleclick" => {
-                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
-            }
-            "oleid" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "borderbottomcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "borderleftcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "borderrightcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "bordertopcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "bullet" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "button" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "bwmode" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "bwnormal" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "bwpure" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "clip" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "cliptowrap" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "connectangles" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "connectlocs" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "connectortype" => Some(<ST_ConnectorType as XmlValue>::parse_xml(value).is_some()),
+            "connecttype" => Some(<ST_ConnectType as XmlValue>::parse_xml(value).is_some()),
             "detectmouseclick" => {
                 Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
             }
+            "dgmlayout" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
+            "dgmlayoutmru" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
+            "dgmnodekind" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
+            "doubleclicknotify" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "extrusionok" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "forcedash" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "gfxdata" => Some(<Base64Binary as XmlValue>::parse_xml(value).is_some()),
+            "hr" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "hralign" => Some(<ST_HrAlign as XmlValue>::parse_xml(value).is_some()),
+            "href" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "hrnoshade" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "hrpct" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "hrstd" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "insetmode" => Some(<ST_InsetMode as XmlValue>::parse_xml(value).is_some()),
+            "master" => Some(<String as XmlValue>::parse_xml(value).is_some()),
             "movie" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
-            "spid" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "ole" => Some(<crate::shared_types::ST_TrueFalseBlank as XmlValue>::parse_xml(value).is_some()),
+            "oleicon" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "oleid" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "oned" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
             "opacity2" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "preferrelative" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "regroupid" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
             "relid" => Some(
                 <crate::shared_relationship_reference::ST_RelationshipId as XmlValue>::parse_xml(value)
                     .is_some(),
             ),
-            "dgmlayout" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
-            "dgmnodekind" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
-            "dgmlayoutmru" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
-            "gfxdata" => Some(<Base64Binary as XmlValue>::parse_xml(value).is_some()),
-            "tableproperties" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "singleclick" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "spid" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "spt" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
             "tablelimits" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "tableproperties" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "targetscreensize" => Some(<ST_ScreenSize as XmlValue>::parse_xml(value).is_some()),
+            "title" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "userdrawn" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "userhidden" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "wrapcoords" => Some(<String as XmlValue>::parse_xml(value).is_some()),
             _ => None,
         }
     }

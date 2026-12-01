@@ -70,6 +70,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 0 | Done | CI (`check.sh`, coverage floors, documentation site), Starlight site in `website/`, this roadmap |
 | 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
 | 2 | Done | Design and tooling for the Microsoft extensions, proven on `w14` and `a14` (below) |
+| 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
 
 ### Phase 2 findings (extension spike)
 
@@ -138,6 +139,41 @@ extend the fixture corpus (Apache POI test data), decide per namespace
 whether group members that share a name with different types (w14
 `conflictIns`) need context-aware definitions.
 
+### Phase 3 results (generated extensions)
+
+* **Scope.** Every schema of `schemas/microsoft` except `iact` (115
+  namespaces, `openxml_codegen::EXTENSIONS`, registry entries flagged
+  `extension = true`). `openxml-schema` grows from 222 000 to about 300 000
+  generated lines; a debug build of the crate takes about 20 s.
+* **Generator.** Element definitions for every element an extension schema
+  declares locally with a single type (group members such as
+  `w14:ligatures`, extension-list content such as `c16:uniqueId`);
+  `SimpleElementDef` for simple-typed elements (`x14:id`,
+  `wp14:pctPosHOffset`); several attribute descriptors when one name has
+  several types (`w16cid:durableId`, hexadecimal or decimal on `w:num`);
+  doc comments from 835 description pages ([MS-XLSX] has no per-namespace
+  pages: Excel modules cite their schema section only).
+* **Schema repairs** (all in `schemas/microsoft/README.md`, each backed by
+  Office output and the Open XML SDK model): `wne:txbxContent` reference
+  dropped, attribute forms of `cx:autoUpdate` and `c16r3` `val`, missing
+  global elements `xne:macrosheet` and eight change-tracking monikers.
+* **Gate, on the fixtures (CI)**: 13 Office-authored files added
+  (`fixtures/poi/NOTICE.md`) so that every extension namespace Office used
+  in the corpus appears; every attachment point has a generated type, reads
+  and writes back with no difference and no raw content left
+  (`rt::census`), and validates with xmllint.
+* **Gate, on the Apache POI test data** (599 files, local corpus):
+  481 Office-authored files, 7 127 parts, 4 250 extension elements and
+  71 121 extension attributes in 37 namespaces — 0 problems; 2 389 distinct
+  extension instances validate with xmllint, 0 invalid. Documents of other
+  producers (68 files): one deviation, an ONLYOFFICE workbook writing
+  `m:oMathPara` inside `a14:m` (the schema allows `m:oMath`), kept raw.
+* **Corpus round trip**: no difference in Office-authored documents; one in
+  a document of an ODF converter that writes text inside element-only
+  content (`$-$` in `x:fills`), which the typed model drops. This is not a
+  regression (the phase 0 build drops it too); preserving such text would
+  need text capture in every generated reader.
+
 ### Deferred documentation
 
 Writing documentation was paused at the user's request (December 2026) to
@@ -152,6 +188,8 @@ here instead and done in one pass later.
 - Guide page "Microsoft extensions": `from_raw` / `to_raw`, `AttrDef`
   descriptors, `declare_ignorable`, with an example (paragraph ids).
 - `schemas/microsoft` and the tooling in the contributor docs.
+- Reference: the extension modules (115), `SimpleElementDef`, the corpus
+  commands (`OPENXML_CORPUS=… cargo test … --ignored`).
 
 ## Definition of Done
 

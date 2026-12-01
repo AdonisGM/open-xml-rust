@@ -1,7 +1,7 @@
 {
   "crates/openxml-chart": 94.7,
   "crates/openxml-cli": 91.8,
-  "crates/openxml-codegen": 92.6,
+  "crates/openxml-codegen": 92.8,
   "crates/openxml-core": 94.5,
   "crates/openxml-docx": 88.5,
   "crates/openxml-opc": 96.6,

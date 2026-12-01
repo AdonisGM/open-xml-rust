@@ -16,7 +16,7 @@ use openxml_testkit::{Validation, office_files, validate_xml_with, workspace_roo
 use openxml_xml::compare::semantic_diff;
 use openxml_xml::mce::{self, Config};
 use openxml_xml::rt::{Census, census};
-use openxml_xml::{HexBinary, Ns, RawElement, decode_xml_bytes};
+use openxml_xml::{HexBinary, Ns, RawElement, RawNode, decode_xml_bytes};
 
 /// Whether a namespace is one of the generated extension namespaces (the
 /// list comes from the generated code, so namespaces added to the
@@ -25,67 +25,29 @@ fn is_generated(ns: Ns) -> bool {
     openxml_schema::EXTENSION_NAMESPACES.contains(&ns)
 }
 
-/// The vendored schemas of the generated extension namespaces, every
-/// schema after the extension schemas it imports (xmllint loads a
-/// namespace once, so an included wrapper must come first).
-fn extension_schemas() -> Vec<std::path::PathBuf> {
-    let dir = workspace_root().join("schemas/microsoft");
-    let schemas: Vec<(Ns, std::path::PathBuf, String)> = openxml_schema::EXTENSION_NAMESPACES
-        .iter()
-        .map(|ns| {
-            let path = dir.join(format!("{}.xsd", ns.prefix()));
-            let text = std::fs::read_to_string(&path).unwrap();
-            (*ns, path, text)
-        })
-        .collect();
-    let imports = |text: &str| -> Vec<Ns> {
-        text.split("<xsd:import ")
-            .skip(1)
-            .filter_map(|t| t.split("namespace=\"").nth(1)?.split('"').next())
-            .filter_map(Ns::from_uri)
-            .collect()
-    };
-    let mut ordered = Vec::new();
-    let mut done: Vec<Ns> = Vec::new();
-    while done.len() < schemas.len() {
-        let before = done.len();
-        for (ns, path, text) in &schemas {
-            if done.contains(ns) {
-                continue;
-            }
-            let waiting = imports(text)
-                .into_iter()
-                .any(|i| is_generated(i) && i != *ns && !done.contains(&i));
-            if !waiting {
-                done.push(*ns);
-                ordered.push(path.clone());
-            }
-        }
-        assert!(done.len() > before, "import cycle among the extension schemas");
-    }
-    ordered
-}
-
 #[test]
 fn the_generated_extension_list_drives_these_tests() {
+    // Every vendored schema is generated except iact, whose W3C InkML types
+    // are not published (ROADMAP, phase 3).
+    let index = std::fs::read_to_string(workspace_root().join("schemas/microsoft/index.json")).unwrap();
+    let mut vendored: Vec<&str> = index
+        .split("\"prefix\": \"")
+        .skip(1)
+        .map(|r| r.split('"').next().unwrap())
+        .filter(|p| *p != "iact")
+        .collect();
+    vendored.sort();
     let mut listed: Vec<&str> = openxml_schema::EXTENSION_NAMESPACES
         .iter()
         .map(|n| n.prefix())
         .collect();
     listed.sort();
-    // Keep in step with openxml_codegen::EXTENSIONS.
-    assert_eq!(listed, ["a14", "w14"]);
+    assert_eq!(listed, vendored);
     assert!(
         openxml_schema::EXTENSION_NAMESPACES
             .iter()
             .all(|n| n.is_extension())
     );
-    // w14 imports a14, so a14 comes first.
-    let order: Vec<String> = extension_schemas()
-        .iter()
-        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(order, ["a14", "w14"]);
     // The dispatcher covers every module with descriptors.
     assert_eq!(
         openxml_schema::attribute_is_valid(Ns::W14, "paraId", "0A0B0C0D"),
@@ -124,210 +86,438 @@ fn fixture_parts() -> Vec<(String, RawElement)> {
     out
 }
 
-/// Outermost elements in a generated extension namespace, and attributes in
-/// one on elements outside them.
-fn extension_nodes<'a>(
+fn clark(name: &openxml_xml::RawName) -> String {
+    format!("{{{}}}{}", name.uri(), name.local)
+}
+
+/// Whether an attribute is extension content attached to its element: in a
+/// generated extension namespace other than the element's (an extension
+/// element may have an ECMA-376 type, like `xne:macrosheet`, and carry
+/// `xr6:uid` the same way an ECMA-376 element would).
+fn is_attached(owner: &RawElement, a: &openxml_xml::RawAttribute) -> bool {
+    is_generated(a.name.ns) && a.name.ns != owner.name.ns
+}
+
+/// Attachment points of extension content: elements in a generated
+/// extension namespace whose parent is not, and attached attributes (see
+/// [`is_attached`]). Nested ones (a `w:p` with `w14:paraId` inside a
+/// `wps:txbx`) are found too.
+fn attachment_points<'a>(
     e: &'a RawElement,
+    parent_generated: bool,
     elements: &mut Vec<&'a RawElement>,
     attributes: &mut Vec<(&'a RawElement, usize)>,
 ) {
-    if is_generated(e.name.ns) {
+    let generated = is_generated(e.name.ns);
+    if generated && !parent_generated {
         elements.push(e);
-        return;
     }
     for (i, a) in e.attributes.iter().enumerate() {
-        if is_generated(a.name.ns) {
+        if is_attached(e, a) {
             attributes.push((e, i));
         }
     }
     for c in e.elements() {
-        extension_nodes(c, elements, attributes);
+        attachment_points(c, generated, elements, attributes);
     }
 }
 
-#[test]
-fn every_extension_node_of_the_fixtures_has_a_generated_type() {
-    let parts = fixture_parts();
-    let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
-    let mut attrs_by_name: BTreeMap<String, usize> = BTreeMap::new();
-    let mut problems = Vec::new();
-    let mut raw_inside = Census::default();
-    let mut namespaces_seen = std::collections::BTreeSet::new();
-    for (at, root) in &parts {
-        let (mut elements, mut attributes) = (Vec::new(), Vec::new());
-        extension_nodes(root, &mut elements, &mut attributes);
-        for e in elements {
-            let name = format!("{}:{}", e.name.ns.prefix(), e.name.local);
-            *by_name.entry(name.clone()).or_default() += 1;
-            namespaces_seen.insert(e.name.ns.prefix());
-            if !openxml_schema::is_known_root(e.name.ns, &e.name.local) {
-                problems.push(format!("{at}: {name} has no generated global element"));
+/// The attachment points inside `e` (and the attributes attached to `e`):
+/// what typed readers of `e` may legitimately keep raw (they are checked on
+/// their own).
+fn attachments_inside(e: &RawElement) -> Census {
+    fn walk(e: &RawElement, generated_parent: bool, out: &mut Census) {
+        for c in e.elements() {
+            let generated = is_generated(c.name.ns);
+            if generated && !generated_parent {
+                *out.elements.entry(clark(&c.name)).or_default() += 1;
                 continue;
             }
-            // Typed read and write, counting content the generated types
-            // still keep raw.
+            for a in &c.attributes {
+                if is_attached(c, a) {
+                    *out.attributes.entry(clark(&a.name)).or_default() += 1;
+                }
+            }
+            walk(c, generated, out);
+        }
+    }
+    let mut expected = Census::default();
+    // Attributes attached to `e` itself (an extension element with an
+    // ECMA-376 type keeps them in its `extra_attrs`).
+    for a in &e.attributes {
+        if is_attached(e, a) {
+            *expected.attributes.entry(clark(&a.name)).or_default() += 1;
+        }
+    }
+    walk(e, true, &mut expected);
+    expected
+}
+
+/// What the gate measures over a set of parts.
+#[derive(Default)]
+struct Report {
+    elements_by_name: BTreeMap<String, usize>,
+    attributes_by_name: BTreeMap<String, usize>,
+    namespaces: std::collections::BTreeSet<&'static str>,
+    problems: Vec<String>,
+}
+
+fn check_parts(parts: &[(String, RawElement)]) -> Report {
+    let mut r = Report::default();
+    for (at, root) in parts {
+        let (mut elements, mut attributes) = (Vec::new(), Vec::new());
+        attachment_points(root, false, &mut elements, &mut attributes);
+        for e in elements {
+            let name = format!("{}:{}", e.name.ns.prefix(), e.name.local);
+            *r.elements_by_name.entry(name.clone()).or_default() += 1;
+            r.namespaces.insert(e.name.ns.prefix());
+            if !openxml_schema::is_known_root(e.name.ns, &e.name.local) {
+                r.problems.push(format!("{at}: {name} has no element definition"));
+                continue;
+            }
+            // Typed read and write, counting what the generated types keep
+            // raw: only nested attachment points may be.
             let (result, raw) = census(|| openxml_schema::round_trip_xml(&e.to_xml()));
-            raw_inside.merge(&raw);
+            let allowed = attachments_inside(e);
+            for (kind, got, max) in [
+                ("element", &raw.elements, &allowed.elements),
+                ("attribute", &raw.attributes, &allowed.attributes),
+            ] {
+                for (n, count) in got {
+                    if *count > max.get(n).copied().unwrap_or(0) {
+                        r.problems
+                            .push(format!("{at}: {name} keeps {kind} {n} raw ({count}x)"));
+                    }
+                }
+            }
             match result {
                 Some(Ok(written)) => {
                     let diff = semantic_diff(e, &RawElement::parse(&written).unwrap());
                     if !diff.is_empty() {
-                        problems.push(format!("{at}: {name} does not round-trip: {diff:?}"));
+                        r.problems
+                            .push(format!("{at}: {name} does not round-trip: {diff:?}"));
                     }
                 }
-                Some(Err(err)) => problems.push(format!("{at}: {name}: {err}")),
-                None => problems.push(format!("{at}: {name} is not dispatched")),
+                Some(Err(err)) => r.problems.push(format!("{at}: {name}: {err}")),
+                None => r.problems.push(format!("{at}: {name} is not dispatched")),
             }
         }
         for (owner, i) in attributes {
             let a = &owner.attributes[i];
             let name = format!("{}:{}", a.name.ns.prefix(), a.name.local);
-            *attrs_by_name.entry(name.clone()).or_default() += 1;
-            namespaces_seen.insert(a.name.ns.prefix());
+            *r.attributes_by_name.entry(name.clone()).or_default() += 1;
+            r.namespaces.insert(a.name.ns.prefix());
             match openxml_schema::attribute_is_valid(a.name.ns, &a.name.local, &a.value) {
                 Some(true) => {}
-                Some(false) => problems.push(format!("{at}: {name}={:?} is not a valid value", a.value)),
-                None => problems.push(format!("{at}: {name} has no descriptor")),
+                Some(false) => r
+                    .problems
+                    .push(format!("{at}: {name}={:?} is not a valid value", a.value)),
+                None => r.problems.push(format!("{at}: {name} has no descriptor")),
             }
         }
     }
-    assert!(
-        problems.is_empty(),
-        "{} problems:\n{}",
-        problems.len(),
-        problems.join("\n")
-    );
-    // The generated types describe everything inside the extension elements.
-    assert_eq!(
-        raw_inside.total(),
-        0,
-        "content kept raw inside extension elements: {raw_inside:#?}"
-    );
-    // Both routes are exercised by the fixtures: w14 attributes and
-    // elements (paragraph ids, check boxes, text effects inside
-    // mc:AlternateContent) and a14 elements in DrawingML extension lists.
-    assert_eq!(namespaces_seen.into_iter().collect::<Vec<_>>(), ["a14", "w14"]);
-    // The committed fixtures hold 17 extension elements and 37 extension
-    // attributes (a larger corpus comes with phase 3).
-    assert!(by_name.values().sum::<usize>() >= 17, "{by_name:#?}");
-    assert!(attrs_by_name.values().sum::<usize>() >= 37, "{attrs_by_name:#?}");
-    assert!(
-        attrs_by_name.get("w14:paraId").copied().unwrap_or(0) >= 15,
-        "{attrs_by_name:#?}"
-    );
-    assert!(by_name.keys().any(|k| k.starts_with("a14:")), "{by_name:#?}");
-    assert!(by_name.keys().any(|k| k.starts_with("w14:")), "{by_name:#?}");
+    r
 }
 
-/// A schema in the namespace of `file` that includes it and declares the
-/// elements of its model groups globally, so that xmllint can validate
-/// them as document roots (in documents they appear inside Office's own
-/// versions of the ECMA-376 types).
-fn with_group_members_global(file: &std::path::Path) -> std::path::PathBuf {
-    let text = std::fs::read_to_string(file).unwrap();
-    let root_start = &text[text.find("<xsd:schema").unwrap()..];
-    let root_tag = &root_start[..root_start.find('>').unwrap()];
-    let decls: Vec<&str> = root_tag
-        .split_whitespace()
-        .filter(|t| t.starts_with("xmlns") || t.starts_with("targetNamespace") || t.contains("FormDefault"))
-        .collect();
-    // Global element declarations are the ones directly under xsd:schema
-    // (the published schemas put one tag per line).
-    let mut globals = std::collections::BTreeSet::new();
-    let mut depth = 0usize;
-    for line in text.lines() {
-        let t = line.trim();
-        if depth == 1 && t.starts_with("<xsd:element name=\"") {
-            globals.insert(t.split('"').nth(1).unwrap());
-        }
-        if t.starts_with("</xsd:") {
-            depth -= 1;
-        } else if t.starts_with("<xsd:") && !t.ends_with("/>") && !t.contains("</xsd:") {
-            depth += 1;
-        }
+#[test]
+fn every_extension_node_of_the_fixtures_has_a_generated_type() {
+    let r = check_parts(&fixture_parts());
+    assert!(
+        r.problems.is_empty(),
+        "{} problems:\n{}",
+        r.problems.len(),
+        r.problems.join("\n")
+    );
+    // The fixtures exercise every attachment route: attributes on ECMA-376
+    // elements (w14:paraId), elements in Office's versions of the ECMA-376
+    // types (w14:ligatures in w:rPr), elements in extension lists
+    // (a14:useLocalDpi, c16:uniqueId), in mc:Choice (wps:wsp) and parts
+    // rooted in an extension namespace (cx:chartSpace).
+    // Every extension namespace Office used in the Apache POI test data
+    // (ROADMAP, phase 3) is in the committed fixtures (oac only inside pc
+    // elements, checked as their content).
+    for ns in [
+        "a14", "a16", "c14", "c15", "c16", "c16r3", "cs", "cx", "dsp", "p14", "p15", "p1510", "pc", "thm15",
+        "w14", "w15", "w16cex", "w16cid", "wp14", "wpg", "wps", "x14", "x14ac", "x15", "x15ac", "xcalcf",
+        "xda", "xltc", "xlwcv", "xne", "xpdl", "xr", "xr10", "xr2", "xr3", "xr6", "xr9",
+    ] {
+        assert!(r.namespaces.contains(ns), "{ns}: {:?}", r.namespaces);
     }
-    let mut extra = String::new();
-    let mut in_group = false;
-    for line in text.lines() {
-        let t = line.trim();
-        if t.starts_with("<xsd:group name=") {
-            in_group = true;
-        } else if t.starts_with("</xsd:group>") {
-            in_group = false;
-        } else if in_group && t.starts_with("<xsd:element name=\"") {
-            let name = t.split('"').nth(1).unwrap();
-            let ty = t.split("type=\"").nth(1).map(|r| r.split('"').next().unwrap());
-            // A name used in several groups keeps its first type, as in the
-            // generated code.
-            if let Some(ty) = ty
-                && globals.insert(name)
-            {
-                extra.push_str(&format!(r#"<xsd:element name="{name}" type="{ty}"/>"#));
+    assert!(
+        r.elements_by_name.values().sum::<usize>() >= 30,
+        "{:#?}",
+        r.elements_by_name
+    );
+    assert!(r.attributes_by_name.get("w14:paraId").copied().unwrap_or(0) >= 15);
+}
+
+/// Every document of `OPENXML_CORPUS` (for example the Apache POI test
+/// data): `OPENXML_CORPUS=dir cargo test --release -p openxml-schema --test
+/// extensions -- --ignored --nocapture`. The gate covers the documents
+/// Microsoft Office wrote (`Application` in `docProps/app.xml`); problems
+/// in documents of other producers are reported for information.
+#[test]
+#[ignore]
+fn every_extension_node_of_a_corpus_has_a_generated_type() {
+    let dir = std::env::var("OPENXML_CORPUS").expect("OPENXML_CORPUS");
+    let (mut office, mut other) = (Vec::new(), Vec::new());
+    let (mut office_files_n, mut other_files_n) = (0, 0);
+    for path in office_files(std::path::Path::new(&dir)) {
+        let Ok(pkg) = Package::open_path(&path) else {
+            continue;
+        };
+        let application = pkg
+            .parts()
+            .find(|(n, _)| n.as_str() == "/docProps/app.xml")
+            .and_then(|(_, p)| decode_xml_bytes(p.data()).ok())
+            .and_then(|x| {
+                x.split("<Application>")
+                    .nth(1)
+                    .map(|r| r.split('<').next().unwrap_or("").to_owned())
+            })
+            .unwrap_or_default();
+        let by_office = application.contains("Microsoft");
+        if by_office {
+            office_files_n += 1;
+        } else {
+            other_files_n += 1;
+        }
+        let file = path.strip_prefix(&dir).unwrap_or(&path).display().to_string();
+        for (name, part) in pkg.parts() {
+            if !part.content_type().ends_with("xml") {
+                continue;
+            }
+            let Ok(xml) = decode_xml_bytes(part.data()) else {
+                continue;
+            };
+            if let Ok(raw) = RawElement::parse(&xml) {
+                let at = format!("{file} [{application}]{name}");
+                if by_office {
+                    office.push((at, raw));
+                } else {
+                    other.push((at, raw));
+                }
             }
         }
     }
-    // Every schema document imports the namespaces it references; the
-    // included schema has already loaded them.
-    let tns = decls
-        .iter()
-        .find_map(|d| d.strip_prefix("targetNamespace=\""))
-        .map(|d| d.trim_end_matches('"'))
-        .unwrap();
-    let imports: String = decls
-        .iter()
-        .filter_map(|d| d.strip_prefix("xmlns:").and_then(|r| r.split_once("=\"")))
-        .map(|(_, uri)| uri.trim_end_matches('"'))
-        .filter(|uri| *uri != tns && *uri != "http://www.w3.org/2001/XMLSchema")
-        .map(|uri| format!(r#"<xsd:import namespace="{uri}"/>"#))
-        .collect();
-    if extra.is_empty() {
-        return file.to_path_buf();
-    }
-    let wrapper = format!(
-        r#"<xsd:schema {}><xsd:include schemaLocation="file://{}"/>{imports}{extra}</xsd:schema>"#,
-        decls.join(" "),
-        file.canonicalize().unwrap().display()
+    let report = |label: &str, files: usize, parts: &[(String, RawElement)]| -> Report {
+        let r = check_parts(parts);
+        println!(
+            "{label}: {files} files, {} parts, {} extension elements and {} extension attributes in {} namespaces, {} problems",
+            parts.len(),
+            r.elements_by_name.values().sum::<usize>(),
+            r.attributes_by_name.values().sum::<usize>(),
+            r.namespaces.len(),
+            r.problems.len()
+        );
+        for p in &r.problems {
+            println!("    {p}");
+        }
+        r
+    };
+    let r = report("Office-authored", office_files_n, &office);
+    let _ = report("other producers", other_files_n, &other);
+    println!("namespaces seen in Office documents: {:?}", r.namespaces);
+    assert!(
+        r.problems.is_empty(),
+        "{} problems in Office-authored documents",
+        r.problems.len()
     );
-    let path = std::env::temp_dir().join(format!(
-        "openxml-wrapper-{}-{}",
-        std::process::id(),
-        file.file_name().unwrap().to_string_lossy()
-    ));
-    std::fs::write(&path, wrapper).unwrap();
-    path
+}
+
+/// Copies of the extension schemas in which the locally declared elements
+/// with a single type are also declared globally — the rule the generator
+/// follows for element definitions — so that xmllint can validate them as
+/// document roots (in documents they appear inside Office's own versions of
+/// the ECMA-376 types or in extension lists). Every copy is augmented, so
+/// the order in which xmllint loads them does not matter. Returns the
+/// directory of the copies.
+fn augmented_schemas() -> std::path::PathBuf {
+    let src = workspace_root().join("schemas/microsoft");
+    let schemas_dir = workspace_root().join("schemas").canonicalize().unwrap();
+    let out = std::env::temp_dir().join(format!("openxml-augmented-{}", std::process::id()));
+    std::fs::create_dir_all(&out).unwrap();
+    for entry in std::fs::read_dir(&src).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "xsd") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let doc = roxmltree::Document::parse(&text).unwrap();
+        let root = doc.root_element();
+        let xsd = "http://www.w3.org/2001/XMLSchema";
+        let is_xsd = |n: &roxmltree::Node, local: &str| {
+            n.tag_name().namespace() == Some(xsd) && n.tag_name().name() == local
+        };
+        let globals: std::collections::BTreeSet<&str> = root
+            .children()
+            .filter(|n| is_xsd(n, "element"))
+            .filter_map(|n| n.attribute("name"))
+            .collect();
+        // name -> distinct (type namespace, type local) of its local declarations.
+        let mut locals: std::collections::BTreeMap<&str, std::collections::BTreeSet<(String, String)>> =
+            Default::default();
+        for n in root
+            .descendants()
+            .filter(|n| is_xsd(n, "element") && n.parent() != Some(root))
+        {
+            let (Some(name), Some(ty)) = (n.attribute("name"), n.attribute("type")) else {
+                continue;
+            };
+            let (prefix, local) = ty.split_once(':').unwrap_or(("", ty));
+            let uri = n
+                .lookup_namespace_uri(if prefix.is_empty() { None } else { Some(prefix) })
+                .unwrap_or("");
+            locals
+                .entry(name)
+                .or_default()
+                .insert((uri.to_owned(), local.to_owned()));
+        }
+        let mut extra = String::new();
+        for (name, types) in &locals {
+            if globals.contains(name) || types.len() != 1 {
+                continue;
+            }
+            let (uri, local) = types.iter().next().unwrap();
+            extra.push_str(&format!(
+                r#"<xsd:element xmlns:t0="{uri}" name="{name}" type="t0:{local}"/>"#
+            ));
+        }
+        let end = text.rfind("</xsd:schema>").unwrap();
+        let augmented = format!("{}{extra}\n{}", &text[..end], &text[end..]).replace(
+            "schemaLocation=\"../",
+            &format!("schemaLocation=\"file://{}/", schemas_dir.display()),
+        );
+        std::fs::write(out.join(path.file_name().unwrap()), augmented).unwrap();
+    }
+    out
+}
+
+/// `e` without the attachment points it holds (attached attributes,
+/// extension elements whose parent is ECMA-376) and without
+/// markup-compatibility attributes: the schemas do not allow them there,
+/// and attachment points are validated as instances of their own.
+fn without_nested_attachments(e: &RawElement) -> RawElement {
+    fn strip(e: &RawElement, generated: bool) -> RawElement {
+        let mut out = e.clone();
+        // Attached attributes and markup-compatibility attributes (which a
+        // consumer processes away before validation).
+        // `xml:space` is a whitespace hint XML reserves for every element
+        // (Excel writes it on xltc:text, whose schema does not declare it).
+        out.attributes.retain(|a| {
+            a.is_namespace_declaration()
+                || !(is_attached(e, a) || a.name.ns == Ns::MC || a.name.is(Ns::XML, "space"))
+        });
+        out.children = e
+            .children
+            .iter()
+            .filter_map(|n| match n {
+                RawNode::Element(c) if is_generated(c.name.ns) && !generated => None,
+                RawNode::Element(c) => Some(RawNode::Element(strip(c, is_generated(c.name.ns)))),
+                other => Some(other.clone()),
+            })
+            .collect();
+        out
+    }
+    strip(e, is_generated(e.name.ns))
+}
+
+/// Validates every distinct attachment point of `parts` (and every part
+/// rooted in an extension namespace) with xmllint against the augmented
+/// Microsoft schemas. Returns the number validated, the failures, and
+/// whether xmllint ran at all.
+fn validate_attachments(parts: &[(String, RawElement)], dir: &std::path::Path) -> (usize, Vec<String>, bool) {
+    let mut checked = 0;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut failures = Vec::new();
+    for (at, root) in parts {
+        let (mut elements, mut attributes) = (Vec::new(), Vec::new());
+        attachment_points(root, false, &mut elements, &mut attributes);
+        for e in elements {
+            // Each distinct instance once.
+            let xml = without_nested_attachments(e).to_xml();
+            if !seen.insert(xml.clone()) {
+                continue;
+            }
+            let schema = dir.join(format!("{}.xsd", e.name.ns.prefix()));
+            match validate_xml_with(&xml, &[schema]) {
+                Ok(Validation::Valid) => checked += 1,
+                Ok(Validation::Skipped) => return (checked, failures, false),
+                Err(msg) => failures.push(format!(
+                    "{at}: {}:{} is invalid:\n{msg}\n{}",
+                    e.name.ns.prefix(),
+                    e.name.local,
+                    xml.chars().take(600).collect::<String>()
+                )),
+            }
+        }
+    }
+    (checked, failures, true)
 }
 
 #[test]
 fn extension_elements_validate_against_the_microsoft_schemas() {
-    let schemas: Vec<_> = extension_schemas()
-        .iter()
-        .map(|p| with_group_members_global(p))
-        .collect();
-    let mut checked = 0;
-    let mut seen = std::collections::BTreeSet::new();
-    for (at, root) in fixture_parts() {
-        let (mut elements, mut attributes) = (Vec::new(), Vec::new());
-        extension_nodes(&root, &mut elements, &mut attributes);
-        for e in elements {
-            // Each distinct instance once.
-            let xml = e.to_xml();
-            if !seen.insert(xml.clone()) {
+    let dir = augmented_schemas();
+    let (checked, failures, ran) = validate_attachments(&fixture_parts(), &dir);
+    // An invalid instance is reported.
+    let bad = r#"<w14:checkbox xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:bogus/></w14:checkbox>"#;
+    let rejected = validate_xml_with(bad, &[dir.join("w14.xsd")]).is_err();
+    let _ = std::fs::remove_dir_all(&dir);
+    if !ran {
+        return;
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+    assert!(checked >= 50, "{checked}");
+    assert!(rejected);
+}
+
+/// The xmllint part of the gate over the Office-authored documents of
+/// `OPENXML_CORPUS` (slow: one xmllint run per distinct instance).
+#[test]
+#[ignore]
+fn extension_elements_of_a_corpus_validate() {
+    let dir_corpus = std::env::var("OPENXML_CORPUS").expect("OPENXML_CORPUS");
+    let mut parts = Vec::new();
+    for path in office_files(std::path::Path::new(&dir_corpus)) {
+        let Ok(pkg) = Package::open_path(&path) else {
+            continue;
+        };
+        let by_office = pkg
+            .parts()
+            .find(|(n, _)| n.as_str() == "/docProps/app.xml")
+            .and_then(|(_, p)| decode_xml_bytes(p.data()).ok())
+            .is_some_and(|x| x.contains("<Application>Microsoft"));
+        if !by_office {
+            continue;
+        }
+        let file = path
+            .strip_prefix(&dir_corpus)
+            .unwrap_or(&path)
+            .display()
+            .to_string();
+        for (name, part) in pkg.parts() {
+            if !part.content_type().ends_with("xml") {
                 continue;
             }
-            let key = format!("{}:{}", e.name.ns.prefix(), e.name.local);
-            match validate_xml_with(&xml, &schemas) {
-                Ok(Validation::Valid) => checked += 1,
-                Ok(Validation::Skipped) => return,
-                Err(msg) => panic!("{at}: {key} is invalid:\n{msg}\n{xml}"),
+            let Ok(xml) = decode_xml_bytes(part.data()) else {
+                continue;
+            };
+            if let Ok(raw) = RawElement::parse(&xml) {
+                parts.push((format!("{file}{name}"), raw));
             }
         }
     }
-    // w14:ligatures (a group member), w14:docId and a14:useLocalDpi, with
-    // their value variants.
-    assert!(checked >= 3, "{checked}");
-    // An invalid instance is reported.
-    let bad = r#"<w14:checkbox xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:bogus/></w14:checkbox>"#;
-    assert!(validate_xml_with(bad, &schemas).is_err());
+    let dir = augmented_schemas();
+    let (checked, failures, _) = validate_attachments(&parts, &dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    println!(
+        "{checked} distinct extension instances valid, {} invalid",
+        failures.len()
+    );
+    for f in &failures {
+        println!("{f}\n");
+    }
+    assert!(failures.is_empty());
 }
 
 fn first_paragraph(doc: &mut wml::CT_Document) -> &mut wml::CT_P {
