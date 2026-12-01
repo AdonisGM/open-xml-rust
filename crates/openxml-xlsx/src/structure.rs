@@ -195,6 +195,44 @@ impl WorksheetMut<'_> {
         changed
     }
 
+    /// Rewrites every formula of the sheet (cells, data validations,
+    /// conditional formats) for which `f` returns a new text. Returns
+    /// whether any changed.
+    pub(crate) fn rewrite_formulas(&mut self, f: &dyn Fn(&str) -> Option<String>) -> bool {
+        let mut changed = false;
+        let mut fix = |text: &mut String| {
+            if let Some(new) = f(text) {
+                *text = new;
+                changed = true;
+            }
+        };
+        for row in self.data.sheet_data.iter_mut().flat_map(|d| d.row.iter_mut()) {
+            for c in &mut row.c {
+                if let Some(cf) = c.f.as_deref_mut() {
+                    fix(&mut cf.value);
+                }
+            }
+        }
+        for dv in self
+            .data
+            .data_validations
+            .iter_mut()
+            .flat_map(|d| d.data_validation.iter_mut())
+        {
+            for text in [&mut dv.formula1, &mut dv.formula2].into_iter().flatten() {
+                fix(text);
+            }
+        }
+        for cf in &mut self.data.conditional_formatting {
+            for rule in &mut cf.cf_rule {
+                for text in &mut rule.formula {
+                    fix(text);
+                }
+            }
+        }
+        changed
+    }
+
     /// Checks that an edit is possible before anything changes.
     fn check_edit(&self, e: &Edit) -> Result<()> {
         let view = self.as_view();

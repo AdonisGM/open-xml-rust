@@ -120,6 +120,11 @@ impl Relationships {
         self.items.iter().find(|r| r.id == id)
     }
 
+    /// The relationship with identifier `id`, mutably (to change its target).
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut Relationship> {
+        self.items.iter_mut().find(|r| r.id == id)
+    }
+
     /// Relationships of a given type.
     pub fn by_type<'a>(&'a self, rel_type: &'a str) -> impl Iterator<Item = &'a Relationship> + 'a {
         self.items.iter().filter(move |r| r.rel_type == rel_type)

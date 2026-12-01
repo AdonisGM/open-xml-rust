@@ -58,3 +58,11 @@ fn the_accepted_deviation_is_narrow() {
     assert!(!only_xml_space_on_t(&format!("{t_error}{other}")));
     assert!(!only_xml_space_on_t(""));
 }
+
+/// The XML text of a part.
+pub fn part_text(pkg: &Package, name: &str) -> String {
+    let part = pkg
+        .part(&openxml_opc::PartName::new(name).unwrap())
+        .unwrap_or_else(|| panic!("{name} missing"));
+    openxml_xml::decode_xml_bytes(part.data()).unwrap().into_owned()
+}

@@ -25,3 +25,6 @@ Added for the formula evaluator (track A; Excel-authored workbooks whose
 cached results the evaluator must reproduce): `GeneralFormatTests.xlsx`,
 `DateFormatTests.xlsx`, `TextFormatTests.xlsx`,
 `NumberFormatApproxTests.xlsx`, `61652.xlsx`, `56688_1.xlsx`.
+
+Added for links to other workbooks (Excel-authored): `ref-56737.xlsx`
+(formulas using a link), `54399.xlsx` (two links used by defined names).
