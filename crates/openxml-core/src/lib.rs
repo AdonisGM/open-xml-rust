@@ -4,12 +4,14 @@
 //! * [`Error`] / [`Result`] — the error type of all document APIs;
 //! * [`part`] — reading and writing typed XML parts of a package;
 //! * [`units`] — lengths in EMU/twips/points and font sizes;
+//! * [`id`] — GUIDs and random identifiers;
 //! * [`image`] — image format and size detection;
 //! * [`properties`] — custom and extended document properties.
 
 #![warn(missing_docs)]
 
 mod error;
+pub mod id;
 pub mod image;
 pub mod part;
 pub mod properties;

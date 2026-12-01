@@ -24,7 +24,10 @@ fn only_xml_space_on_t(message: &str) -> bool {
         .collect();
     !errors.is_empty()
         && errors.iter().all(|l| {
-            l.contains("element t: Schemas validity error")
+            // `<t>` of SpreadsheetML and `<text>` of threaded comments (whose
+            // schema does not declare xml:space either; Excel writes it).
+            (l.contains("element t: Schemas validity error")
+                || l.contains("element text: Schemas validity error"))
                 && l.contains("attribute '{http://www.w3.org/XML/1998/namespace}space' is not allowed")
         })
 }

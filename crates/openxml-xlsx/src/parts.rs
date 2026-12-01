@@ -1,5 +1,6 @@
 //! Typed cache of the secondary parts that belong to worksheets: drawings,
-//! comments, legacy VML drawings and tables.
+//! comments, legacy VML drawings, tables, threaded comments and the
+//! workbook's persons.
 //!
 //! Parts are parsed on first use and written back on save only if they were
 //! changed, so untouched parts stay byte-identical like every other part.
@@ -10,8 +11,9 @@ use std::collections::BTreeMap;
 use openxml_core::part::read_part;
 use openxml_core::{Error, Result};
 use openxml_opc::known::content_types as ct;
+use openxml_opc::known::ms_content_types;
 use openxml_opc::{Package, PartName};
-use openxml_schema::{dml_spreadsheet_drawing as xdr, sml};
+use openxml_schema::{dml_spreadsheet_drawing as xdr, sml, xltc};
 use openxml_xml::RawElement;
 
 /// A typed secondary part.
@@ -21,6 +23,8 @@ pub(crate) enum SideValue {
     Comments(Box<sml::CT_Comments>),
     Vml(Box<RawElement>),
     Table(Box<sml::CT_Table>),
+    ThreadedComments(Box<xltc::CT_ThreadedComments>),
+    Persons(Box<xltc::CT_PersonList>),
 }
 
 impl SideValue {
@@ -30,6 +34,8 @@ impl SideValue {
             SideValue::Comments(_) => ct::SML_COMMENTS,
             SideValue::Vml(_) => ct::VML_DRAWING,
             SideValue::Table(_) => ct::SML_TABLE,
+            SideValue::ThreadedComments(_) => ms_content_types::SML_THREADED_COMMENTS,
+            SideValue::Persons(_) => ms_content_types::SML_PERSON,
         }
     }
 
@@ -39,6 +45,8 @@ impl SideValue {
             SideValue::Comments(c) => sml::elements::COMMENTS.to_bytes(c),
             SideValue::Vml(v) => v.to_xml().into_bytes(),
             SideValue::Table(t) => sml::elements::TABLE.to_bytes(t),
+            SideValue::ThreadedComments(t) => xltc::elements::THREADED_COMMENTS.to_bytes(t),
+            SideValue::Persons(p) => xltc::elements::PERSON_LIST.to_bytes(p),
         }
     }
 }
@@ -132,6 +140,17 @@ impl SideParts {
         n,
         &sml::elements::TABLE
     ));
+
+    accessors!(
+        threaded_comments,
+        peek_threaded_comments,
+        ThreadedComments,
+        xltc::CT_ThreadedComments,
+        |p, n| read_part(p, n, &xltc::elements::THREADED_COMMENTS)
+    );
+    accessors!(persons, peek_persons, Persons, xltc::CT_PersonList, |p, n| {
+        read_part(p, n, &xltc::elements::PERSON_LIST)
+    });
 
     /// Adds a new part to the package and the cache.
     pub fn create(&mut self, pkg: &mut Package, name: &PartName, value: SideValue) -> Result<()> {

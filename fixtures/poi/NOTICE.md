@@ -18,3 +18,5 @@ phase 3): `SingleCellTable.xlsx`, `simple-monthly-budget.xlsx`,
 `xssf-enum.xltx.xlsx`, `table-alignment.docx`, `ExcelPivotTableSample.xlsx`,
 `absolute-anchor-over-empty-sheet.xlsx`, `bug65551.pptx`,
 `chart-texture-bg.pptx`, `testComment.docx`, `64420.xlsm`.
+
+Also added for threaded comments (Excel Online): `right-to-left.xlsx`.

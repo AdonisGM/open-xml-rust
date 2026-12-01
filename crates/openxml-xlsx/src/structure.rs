@@ -441,6 +441,9 @@ impl WorksheetMut<'_> {
         if let Some(part) = self.as_view().comments_part() {
             remap_comments(self.side.comments(self.package, &part)?, rows, &map);
         }
+        if let Some((_, part)) = crate::threaded::threaded_part_of(self.package, self.part) {
+            crate::threaded::remap_threaded(self.side.threaded_comments(self.package, &part)?, rows, &map);
+        }
         if let Some(rid) = self.data.legacy_drawing.as_ref().and_then(|l| l.r_id.clone())
             && let Some(part) = self.package.relationship_target(Some(self.part), &rid)
             && self.package.contains(&part)

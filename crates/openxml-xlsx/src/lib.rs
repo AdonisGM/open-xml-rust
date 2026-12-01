@@ -91,6 +91,7 @@ mod stream;
 mod structure;
 pub mod styles;
 pub mod table;
+pub mod threaded;
 mod util;
 pub mod validation;
 pub mod value;
@@ -119,6 +120,7 @@ pub use styles::{
     UnderlineStyle, VerticalAlignment,
 };
 pub use table::{Table, TableColumn, TableInfo, TotalsRow};
+pub use threaded::ThreadedComment;
 pub use validation::{Comparison, DataValidation, ErrorStyle, ValidationRule};
 pub use value::CellValue;
 pub use view::SheetViewMode;
