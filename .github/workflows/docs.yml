@@ -1,0 +1,57 @@
+# Publishes the documentation site and the API reference to GitHub Pages.
+# Needs Pages enabled with "GitHub Actions" as the source
+# (Settings → Pages → Build and deployment).
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  # Keep in sync with ci.yml.
+  RUST_TOOLCHAIN: 1.98.1
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+      - name: API reference
+        run: cargo doc --workspace --no-deps
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Site
+        working-directory: website
+        run: npm ci && npm test && npm run build
+      - name: Add the API reference under /api/
+        run: cp -R target/doc website/dist/api
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

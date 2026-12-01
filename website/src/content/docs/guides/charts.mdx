@@ -1,0 +1,42 @@
+---
+title: Charts
+description: One chart description for Word, Excel and PowerPoint.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+
+`openxml-chart` describes a chart independently of the file that holds it:
+kind, categories, series, colours, title, legend, axis titles, data labels,
+grouping, markers and number format. Each document API embeds it in its own
+frame. In Word and PowerPoint the chart part comes with an embedded
+workbook, so "Edit Data" works in Office.
+
+## Describing a chart
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="data" />
+
+## Word
+
+`add_chart` places the chart inline in a new paragraph (from the
+[quick start](../../getting-started/quick-start/)):
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="word" />
+
+## Excel
+
+In a workbook the series refer to cells, so the chart follows the data.
+`chart_from_range` takes the series names from the first row, the
+categories from the first column and one series from each other column.
+
+<Snippet file="crates/openxml-xlsx/examples/chart_workbook.rs" />
+
+## PowerPoint
+
+<Snippet file="crates/openxml-pptx/examples/chart_deck.rs" />
+
+## Reading charts
+
+`read_chart` reads the title, plots and series values of any chart part,
+including charts written by Office.
+
+<Snippet file="crates/openxml-chart/examples/inspect.rs" />

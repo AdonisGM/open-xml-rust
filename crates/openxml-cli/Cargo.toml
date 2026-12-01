@@ -10,6 +10,9 @@ repository.workspace = true
 [[bin]]
 name = "openxml"
 path = "src/main.rs"
+# The facade library is also called `openxml`; documenting the binary would
+# overwrite its page in target/doc.
+doc = false
 
 [dependencies]
 openxml-docx = { workspace = true }

@@ -132,12 +132,42 @@ cargo run -p openxml-cli -- validate report.docx      # XSD validation (needs xm
 ## Development
 
 ```text
-scripts/check.sh                 # fmt, clippy, generated-code freshness, all tests
+scripts/check.sh                 # fmt, clippy, generated-code freshness, rustdoc, all tests
+scripts/coverage.sh              # per-crate line coverage against tools/coverage-floors.json
+scripts/coverage.sh --update     # raise the floors after adding tests (never lowers them)
 cargo run -p openxml-codegen     # regenerate crates/openxml-schema/src/generated
 OPENXML_CORPUS=~/docs cargo test --release -p openxml-schema --test corpus -- --ignored --nocapture
 ```
 
-Schema validation tests use `xmllint` (libxml2) when it is installed.
+Schema validation tests use `xmllint` (libxml2) when it is installed;
+`OPENXML_REQUIRE_XMLLINT=1` makes them fail without it, as in CI. Coverage
+needs `cargo-llvm-cov`; the floors apply to hand-written code, and the
+generated schema code is reported separately (see
+[docs/ROADMAP.md](docs/ROADMAP.md#what-the-coverage-numbers-mean)).
+
+CI (`.github/workflows/ci.yml`) runs `scripts/check.sh`, the coverage floors
+and the documentation site on every push and pull request.
+
+## Documentation site
+
+The guides live in `website/` ([Starlight](https://starlight.astro.build)).
+Code samples are never written in the pages: `<Snippet>` pulls regions
+marked `// ANCHOR: name` … `// ANCHOR_END: name` out of the `examples/`,
+which `cargo test` compiles, and the build fails when a region is missing or
+a link is broken.
+
+```text
+cd website
+npm ci
+npm run dev      # http://localhost:4321/open-xml-rust/
+npm test         # unit tests of the snippet loader and link checker, all snippets resolve
+npm run build    # static site in website/dist, then checks every internal link
+```
+
+`.github/workflows/docs.yml` publishes the site with the rustdoc API
+reference under `/api/` to GitHub Pages on every push to `main`.
+
+The plan for closing the remaining gaps is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Specification sources
 

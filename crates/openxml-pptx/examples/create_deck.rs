@@ -23,6 +23,7 @@ fn main() -> Result<()> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "sample.pptx".into());
     let mut deck = Presentation::new();
 
+    // ANCHOR: theme
     // Theme and a custom layout with a picture placeholder.
     let mut colors = deck.theme_colors()?;
     colors.accent1 = Rgb(0x1F, 0x4E, 0x79);
@@ -32,7 +33,9 @@ fn main() -> Result<()> {
         let mut layout = deck.add_layout("Picture with Title", LayoutKind::TitleOnly)?;
         layout.add_placeholder(PlaceholderKind::Picture, cm(2.0), cm(4.2), cm(20.0), cm(11.25));
     }
+    // ANCHOR_END: theme
 
+    // ANCHOR: slides
     {
         let mut slide = deck.add_slide(LayoutKind::Title)?;
         slide.set_title("openxml-rust")?;
@@ -56,6 +59,8 @@ fn main() -> Result<()> {
             Transition::new(TransitionEffect::Push(SideDirection::Up)).speed(TransitionSpeed::Medium),
         ));
     }
+    // ANCHOR_END: slides
+    // ANCHOR: shapes
     {
         // Shapes, connectors and a group, with animations.
         let mut slide = deck.add_slide(LayoutKind::TitleOnly)?;
@@ -107,6 +112,8 @@ fn main() -> Result<()> {
             Animation::new(Effect::FlyIn(Direction::Right)).trigger(Trigger::OnClick),
         )?;
     }
+    // ANCHOR_END: shapes
+    // ANCHOR: text
     {
         // Formatted text.
         let mut slide = deck.add_slide(LayoutKind::TitleOnly)?;
@@ -144,6 +151,8 @@ fn main() -> Result<()> {
         );
         cols.set_columns(2, cm(0.5)).align(Alignment::Justify);
     }
+    // ANCHOR_END: text
+    // ANCHOR: table
     {
         let mut slide = deck.add_slide(LayoutKind::TitleOnly)?;
         slide.set_title("Numbers")?;
@@ -198,6 +207,8 @@ fn main() -> Result<()> {
             cm(4.5),
         )?;
     }
+    // ANCHOR_END: table
+    // ANCHOR: pictures
     {
         let mut slide = deck.add_slide("Picture with Title")?;
         slide.set_title("Pictures")?;
@@ -222,6 +233,8 @@ fn main() -> Result<()> {
             .set_alt_text(Some("Thumbnail"), "A cropped, semi-transparent thumbnail");
         slide.set_link(pic, Some(Link::FirstSlide))?;
     }
+    // ANCHOR_END: pictures
+    // ANCHOR: media
     {
         let mut slide = deck.add_slide(LayoutKind::TitleOnly)?;
         slide.set_title("Media")?;
@@ -238,7 +251,9 @@ fn main() -> Result<()> {
         )?;
         slide.set_background(Fill::solid(Rgb(0x20, 0x20, 0x20)));
     }
+    // ANCHOR_END: media
 
+    // ANCHOR: deck
     deck.duplicate_slide(1)?;
     deck.slide_mut(2).expect("duplicated").set_hidden(true);
     deck.apply_header_footer(&HeaderFooter {
@@ -255,6 +270,7 @@ fn main() -> Result<()> {
     deck.set_custom_property("Generator", PropertyValue::Text("openxml-pptx example".into()))?;
 
     deck.save(&path)?;
+    // ANCHOR_END: deck
     println!("wrote {path} ({} slides)", deck.slide_count());
     Ok(())
 }

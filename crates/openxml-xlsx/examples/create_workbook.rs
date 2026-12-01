@@ -23,6 +23,7 @@ fn main() -> openxml_xlsx::Result<()> {
         ..Default::default()
     })?;
 
+    // ANCHOR: styles
     let title = wb.add_style(&CellStyle::new().bold().font_size(16.0));
     let header = wb.add_style(
         &CellStyle::new()
@@ -38,6 +39,7 @@ fn main() -> openxml_xlsx::Result<()> {
             .bold()
             .number_format(NumberFormat::custom("#,##0.00")),
     );
+    // ANCHOR_END: styles
 
     let rows = [
         ("Coffee", DateTime::from_ymd(2024, 5, 2), 12, 3.5),
@@ -47,6 +49,7 @@ fn main() -> openxml_xlsx::Result<()> {
     ];
 
     {
+        // ANCHOR: cells
         let mut sheet = wb.worksheet_mut("Sheet1")?;
         sheet.set_value("A1", "Sales report — May 2024")?;
         sheet.set_cell_style("A1", title)?;
@@ -80,12 +83,16 @@ fn main() -> openxml_xlsx::Result<()> {
             sheet.set_column_width(col, width)?;
         }
         sheet.freeze_panes("A4")?;
+        // ANCHOR_END: cells
 
+        // ANCHOR: table
         // The data as a table with a style and filter buttons.
         sheet.add_table(
             "A3:E7",
             &Table::new().name("Sales").style(Some("TableStyleMedium9")),
         )?;
+        // ANCHOR_END: table
+        // ANCHOR: conditional
         // Highlight large quantities and draw bars for the amounts.
         let green = CellStyle::new()
             .bold()
@@ -99,12 +106,16 @@ fn main() -> openxml_xlsx::Result<()> {
             "E4:E7",
             &ConditionalFormat::data_bar(Color::Rgb(0x63, 0x8E, 0xC6)),
         )?;
+        // ANCHOR_END: conditional
+        // ANCHOR: validation
         // Only known products can be typed into the product column.
         sheet.add_data_validation(
             "A4:A7",
             &DataValidation::list(["Coffee", "Tea", "Cake", "Juice"])?
                 .input_message("Product", "Pick a product"),
         )?;
+        // ANCHOR_END: validation
+        // ANCHOR: comments-links
         sheet.add_comment(
             (last + 1, 5),
             "openxml-rust",
@@ -124,6 +135,8 @@ fn main() -> openxml_xlsx::Result<()> {
                 "https://ecma-international.org/publications-and-standards/standards/ecma-376/".into(),
             ),
         )?;
+        // ANCHOR_END: comments-links
+        // ANCHOR: picture
         // A picture (a generated 120 × 40 PNG) to the right of the table.
         let png = openxml_core::image::tiny_png(120, 40);
         sheet.add_image_with(
@@ -132,7 +145,9 @@ fn main() -> openxml_xlsx::Result<()> {
                 .width(Length::cm(3.2))
                 .description("Logo placeholder"),
         )?;
+        // ANCHOR_END: picture
         sheet.set_tab_color(Some(Color::Rgb(0x44, 0x72, 0xC4)));
+        // ANCHOR: print
         // Print on one landscape A4 page with headers and footers.
         sheet.set_page_setup(&PageSetup {
             orientation: Some(Orientation::Landscape),
@@ -150,10 +165,14 @@ fn main() -> openxml_xlsx::Result<()> {
                 )),
         )?;
         sheet.set_print_titles(Some((3, 3)), None)?;
+        // ANCHOR_END: print
     }
+    // ANCHOR: sheets
     wb.rename_worksheet("Sheet1", "May")?;
     wb.set_defined_name("Amounts", "May!$E$4:$E$7", None)?;
+    // ANCHOR_END: sheets
 
+    // ANCHOR: streaming
     // A second, larger sheet written row by row.
     let mut log = wb.add_streaming_worksheet("Log")?;
     log.write_row(["#", "value"])?;
@@ -162,12 +181,15 @@ fn main() -> openxml_xlsx::Result<()> {
     }
     log.finish()?;
     wb.worksheet_mut("Log")?.protect(&SheetProtection::new())?;
+    // ANCHOR_END: streaming
 
+    // ANCHOR: calculate
     // Store computed results for the formulas (Excel recalculates anyway).
     let report = wb.calculate()?;
     println!("calculated {} formulas", report.calculated);
 
     wb.save(&path)?;
+    // ANCHOR_END: calculate
     println!("wrote {path}");
     Ok(())
 }

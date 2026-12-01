@@ -1,0 +1,12 @@
+{
+  "crates/openxml-chart": 94.7,
+  "crates/openxml-cli": 90.1,
+  "crates/openxml-codegen": 92.6,
+  "crates/openxml-core": 94.5,
+  "crates/openxml-docx": 88.5,
+  "crates/openxml-opc": 96.6,
+  "crates/openxml-pptx": 94.2,
+  "crates/openxml-testkit": 87.5,
+  "crates/openxml-xlsx": 92.1,
+  "crates/openxml-xml": 96.4
+}

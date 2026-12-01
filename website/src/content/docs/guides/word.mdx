@@ -1,0 +1,114 @@
+---
+title: Word documents
+description: Create, read and edit .docx files with openxml-docx.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Snippet from '../../../components/Snippet.astro';
+
+`openxml-docx` works on WordprocessingML documents. The samples below come
+from `crates/openxml-docx/examples/create_report.rs`, which builds a report
+with most features of the API:
+
+```sh
+cargo run -p openxml-docx --example create_report -- out/report.docx
+```
+
+## Document and properties
+
+`Document::new` starts from a template that validates against the ECMA-376
+schemas. Page setup, core, extended and custom properties are set on the
+document.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="properties" />
+
+## Styles
+
+Paragraph and character styles carry the same formatting as direct
+formatting: borders, shading, spacing, fonts.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="styles" />
+
+## Headers, footers and watermarks
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="header-footer" />
+
+## Text, runs, footnotes and comments
+
+`add_paragraph` returns a mutable view; runs are formatted with chained
+setters. Comments are anchored to a span of text in a paragraph.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="text" />
+
+## Pictures
+
+Pictures are inline by default; `Floating` positions them relative to the
+page, margin or paragraph, with text wrapping.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="picture" />
+
+## Lists
+
+Bullet and numbered lists use built-in definitions; custom definitions
+control the number format and text of each level.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="bullets" />
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="numbered" />
+
+## Tables
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="table" />
+
+## Equations
+
+Equations are written as Office Math (OMML).
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="equation" />
+
+## Tab stops, content controls and links
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="controls" />
+
+## Tracked changes
+
+Insertions and deletions are written as revisions; existing revisions can
+be accepted or rejected.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="revisions" />
+
+## Sections
+
+Each section has its own page setup, columns, numbering, borders and
+headers.
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="sections" />
+
+## Text boxes and shapes
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="shapes" />
+
+<Aside>
+Text boxes, shapes and watermarks are written as VML, the form ECMA-376
+defines. Word's own `wps` shapes are a Microsoft extension; they are kept
+when an existing file is edited but not produced yet (see the
+[roadmap](https://github.com/AdonisGM/open-xml-rust/blob/main/docs/ROADMAP.md)).
+</Aside>
+
+## Table of contents, protection and saving
+
+<Snippet file="crates/openxml-docx/examples/create_report.rs" region="finish" />
+
+## Reading documents
+
+`Document::open` reads any `.docx`. Text, paragraphs, tables, headers and
+footers are available as read-only views.
+
+<Snippet file="crates/openxml-docx/examples/dump_text.rs" />
+
+## Beyond the convenience methods
+
+Every view exposes the generated schema object it wraps, and the document
+exposes the whole package, so anything ECMA-376 describes can be read or
+written even when no convenience method exists for it. See
+[schema types](../schema/).

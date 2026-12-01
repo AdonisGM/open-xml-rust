@@ -1,0 +1,51 @@
+---
+title: PowerPoint decks
+description: Create, read and edit .pptx files with openxml-pptx.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+
+`openxml-pptx` works on PresentationML decks. `Presentation::new` starts
+from a 16:9 template with a slide master, six layouts and a theme. The
+samples below come from `crates/openxml-pptx/examples/create_deck.rs`:
+
+```sh
+cargo run -p openxml-pptx --example create_deck -- out/sample.pptx
+```
+
+## Theme and layouts
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="theme" />
+
+## Slides, placeholders, notes and transitions
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="slides" />
+
+## Shapes, connectors, groups and animations
+
+Shapes use the preset geometries of DrawingML. Connectors attach to the
+sides of shapes; animations refer to shapes by id.
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="shapes" />
+
+## Text
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="text" />
+
+## Tables, links and comments
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="table" />
+
+## Pictures
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="pictures" />
+
+## Audio and video
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="media" />
+
+## Deck-wide settings and saving
+
+<Snippet file="crates/openxml-pptx/examples/create_deck.rs" region="deck" />
+
+Charts on slides are covered in [charts](../charts/).

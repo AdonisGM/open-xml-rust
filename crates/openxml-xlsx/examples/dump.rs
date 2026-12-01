@@ -19,6 +19,7 @@ fn main() -> openxml_xlsx::Result<()> {
     }
     for path in &args {
         println!("######## {path}");
+        // ANCHOR: read
         let wb = match Workbook::open(path) {
             Ok(wb) => wb,
             Err(e) => {
@@ -59,6 +60,7 @@ fn main() -> openxml_xlsx::Result<()> {
                 println!("   {:>4}: {}", row.index(), cells.join(" | "));
             }
         }
+        // ANCHOR_END: read
     }
     Ok(())
 }

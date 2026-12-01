@@ -1,0 +1,22 @@
+---
+// Shows a region of a repository file (see src/lib/snippet.mjs). Paths are
+// relative to the repository root, e.g.
+//
+//   <Snippet file="crates/openxml/examples/all_formats.rs" region="word" />
+import { Code } from '@astrojs/starlight/components';
+import { languageOf, loadSnippet } from '../lib/snippet.mjs';
+
+interface Props {
+	/** Path of the file, relative to the repository root. */
+	file: string;
+	/** Name of an `// ANCHOR:` region; the whole file when omitted. */
+	region?: string;
+	/** Title of the code frame; defaults to the file path. */
+	title?: string;
+}
+
+const { file, region, title } = Astro.props;
+const code = loadSnippet(__REPO_ROOT__, file, region);
+---
+
+<Code code={code} lang={languageOf(file)} meta={`title=${JSON.stringify(title ?? file)}`} />

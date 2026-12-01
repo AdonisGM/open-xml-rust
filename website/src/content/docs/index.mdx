@@ -1,0 +1,47 @@
+---
+title: open-xml-rust
+description: Office Open XML (ECMA-376) for Rust. Read, write and edit Word, Excel and PowerPoint files on a typed model generated from the official schemas.
+template: splash
+hero:
+  tagline: Read, write and edit Word, Excel and PowerPoint files in Rust, on a typed object model generated from the ECMA-376 schemas.
+  actions:
+    - text: Quick start
+      link: getting-started/quick-start/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/AdonisGM/open-xml-rust
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+	<Card title="Generated from the standard" icon="document">
+		Every element and simple type of WordprocessingML, SpreadsheetML,
+		PresentationML, DrawingML and VML is a Rust type, documented with its
+		section of ECMA-376.
+	</Card>
+	<Card title="Lossless round trips" icon="approve-check">
+		Markup the schemas do not describe (`mc:AlternateContent`, `w14:*`,
+		vendor extensions, unknown parts) stays in place. Untouched files are
+		written back byte for byte.
+	</Card>
+	<Card title="High-level APIs" icon="pencil">
+		Paragraphs, tables, pictures, charts, comments, tracked changes, cell
+		styles, formulas, slides, shapes, animations and more.
+	</Card>
+	<Card title="Valid output" icon="seti:config">
+		Everything the APIs write validates against the ECMA-376 Transitional
+		schemas. A built-in validator checks documents without leaving Rust.
+	</Card>
+</CardGrid>
+
+## Guides
+
+<CardGrid>
+	<LinkCard title="Word documents" href="guides/word/" description="Text, styles, lists, tables, pictures, fields, comments, sections." />
+	<LinkCard title="Excel workbooks" href="guides/excel/" description="Cells, styles, formulas, tables, validation, printing, streaming." />
+	<LinkCard title="PowerPoint decks" href="guides/powerpoint/" description="Slides, shapes, text, tables, pictures, media, animations." />
+	<LinkCard title="Charts" href="guides/charts/" description="One chart description for all three formats." />
+</CardGrid>

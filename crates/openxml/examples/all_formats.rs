@@ -12,6 +12,7 @@ use openxml::pptx::{LayoutKind, Presentation};
 use openxml::xlsx::{Anchor, AnchorPoint, CellRef, CellStyle, EditAs, Workbook};
 use openxml::{Length, Result};
 
+// ANCHOR: data
 const SALES: &[(&str, f64)] = &[
     ("North", 134.0),
     ("South", 110.0),
@@ -25,12 +26,14 @@ fn sales_chart(kind: ChartKind) -> Chart {
         .categories(SALES.iter().map(|(r, _)| *r))
         .series(Series::new("Q2", SALES.iter().map(|(_, v)| *v)))
 }
+// ANCHOR_END: data
 
 fn main() -> Result<()> {
     let dir = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     std::fs::create_dir_all(&dir)?;
 
     // Word
+    // ANCHOR: word
     let mut doc = Document::new();
     doc.add_heading("Sales by region", 1)?;
     doc.add_paragraph("Figures for the second quarter.");
@@ -46,8 +49,10 @@ fn main() -> Result<()> {
     }
     doc.add_chart(&sales_chart(ChartKind::Column), Length::cm(15.0), Length::cm(8.0))?;
     doc.save(dir.join("sales.docx"))?;
+    // ANCHOR_END: word
 
     // Excel
+    // ANCHOR: excel
     let mut wb = Workbook::new();
     let bold = wb.add_style(&CellStyle::new().bold());
     {
@@ -77,8 +82,10 @@ fn main() -> Result<()> {
     // Store the formula result so that readers which do not calculate show it.
     wb.calculate()?;
     wb.save(dir.join("sales.xlsx"))?;
+    // ANCHOR_END: excel
 
     // PowerPoint
+    // ANCHOR: powerpoint
     let mut deck = Presentation::new();
     {
         let mut title = deck.add_slide(LayoutKind::Title)?;
@@ -124,6 +131,7 @@ fn main() -> Result<()> {
         )?;
     }
     deck.save(dir.join("sales.pptx"))?;
+    // ANCHOR_END: powerpoint
 
     println!("wrote sales.docx, sales.xlsx and sales.pptx to {}", dir.display());
     Ok(())

@@ -8,3 +8,5 @@
 *.tmp
 # Local agent worktrees and settings
 /.claude/
+# Python bytecode of tools/
+__pycache__/
