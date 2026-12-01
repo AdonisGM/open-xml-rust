@@ -35,9 +35,28 @@ openxml-pptx = { path = "crates/openxml-pptx" }
 quick-xml = "0.42"
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 roxmltree = "0.21"
+# Encrypted packages (feature `crypto` of openxml-opc).
+cfb = "0.10"
+aes = "0.8"
+cbc = "0.1"
+ecb = "0.1"
+sha1 = "0.10"
+sha2 = "0.10"
+hmac = "0.12"
+getrandom = "0.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# Key derivation of encrypted packages hashes 100 000 times: keep it fast in tests.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3

@@ -31,7 +31,7 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: Swatinem/rust-cache@v2
       - name: API reference
-        run: cargo doc --workspace --no-deps
+        run: cargo doc --workspace --all-features --no-deps
       - uses: actions/setup-node@v4
         with:
           node-version: 24

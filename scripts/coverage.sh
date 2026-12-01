@@ -22,7 +22,7 @@ for arg in "$@"; do
 done
 
 report=target/coverage.json
-cargo llvm-cov --workspace --json --summary-only --output-path "$report"
+cargo llvm-cov --workspace --all-features --json --summary-only --output-path "$report"
 if [[ $html == 1 ]]; then
   # The HTML report leaves out the 200k+ generated lines to stay usable.
   cargo llvm-cov report --ignore-filename-regex '/generated/' --html

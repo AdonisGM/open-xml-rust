@@ -14,17 +14,18 @@ cd "$(dirname "$0")/.."
 echo "==> rustfmt"
 cargo fmt --all -- --check
 
-echo "==> clippy"
+echo "==> clippy (all features, then default features)"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo clippy --workspace --all-targets -- -D warnings
 
 echo "==> generated code is up to date"
 cargo run -q -p openxml-codegen -- --check
 
 echo "==> API documentation"
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --quiet
 
 echo "==> tests"
-OPENXML_REQUIRE_XMLLINT="${OPENXML_REQUIRE_XMLLINT:-0}" cargo test --workspace
+OPENXML_REQUIRE_XMLLINT="${OPENXML_REQUIRE_XMLLINT:-0}" cargo test --workspace --all-features
 
 echo "==> tools"
 python3 -m unittest discover -s tools -p 'test_*.py'

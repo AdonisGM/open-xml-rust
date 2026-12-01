@@ -27,6 +27,16 @@ pub enum Error {
     MissingPart(String),
     /// A relationship is invalid.
     InvalidRelationship(String),
+    /// The file is an encrypted package: open it with its password
+    /// (`Package::from_encrypted_bytes`, feature `crypto`).
+    Encrypted,
+    /// The file is an OLE compound file (such as a binary Office document),
+    /// not an Open XML package.
+    CompoundFile,
+    /// The password of an encrypted package is wrong.
+    WrongPassword,
+    /// An encrypted package cannot be decrypted or encrypted.
+    Encryption(String),
 }
 
 impl fmt::Display for Error {
@@ -43,6 +53,13 @@ impl fmt::Display for Error {
             Error::DuplicatePart(p) => write!(f, "part {p} already exists"),
             Error::MissingPart(p) => write!(f, "part {p} does not exist"),
             Error::InvalidRelationship(m) => write!(f, "invalid relationship: {m}"),
+            Error::Encrypted => write!(f, "the package is encrypted: open it with its password"),
+            Error::CompoundFile => write!(
+                f,
+                "an OLE compound file (such as a binary Office document), not an Open XML package"
+            ),
+            Error::WrongPassword => write!(f, "the password is wrong"),
+            Error::Encryption(m) => write!(f, "encrypted package: {m}"),
         }
     }
 }
@@ -80,3 +97,53 @@ impl From<openxml_xml::Error> for Error {
 
 /// Result alias for package operations.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::error::Error as _;
+
+    #[test]
+    fn every_error_says_what_went_wrong() {
+        let xml = openxml_xml::RawElement::parse("<a").unwrap_err();
+        let cases: Vec<(Error, &str)> = vec![
+            (Error::Io(std::io::Error::other("disk")), "I/O error: disk"),
+            (Error::Zip("bad".into()), "invalid ZIP container: bad"),
+            (Error::Xml(xml), "invalid package XML"),
+            (
+                Error::InvalidPartName {
+                    name: "x".into(),
+                    reason: "why",
+                },
+                "invalid part name \"x\": why",
+            ),
+            (Error::MissingContentTypes, "[Content_Types].xml"),
+            (
+                Error::MissingContentType("/a".into()),
+                "part /a has no content type",
+            ),
+            (Error::DuplicatePart("/a".into()), "part /a already exists"),
+            (Error::MissingPart("/a".into()), "part /a does not exist"),
+            (Error::InvalidRelationship("r".into()), "invalid relationship: r"),
+            (Error::Encrypted, "encrypted"),
+            (Error::CompoundFile, "compound file"),
+            (Error::WrongPassword, "password is wrong"),
+            (Error::Encryption("e".into()), "encrypted package: e"),
+        ];
+        for (error, expected) in cases {
+            assert!(error.to_string().contains(expected), "{error}");
+            let has_source = matches!(error, Error::Io(_) | Error::Xml(_));
+            assert_eq!(error.source().is_some(), has_source, "{error}");
+        }
+    }
+
+    #[test]
+    fn zip_errors_keep_io_errors() {
+        let io: Error = zip::result::ZipError::Io(std::io::Error::other("x")).into();
+        assert!(matches!(io, Error::Io(_)));
+        let zip: Error = zip::result::ZipError::FileNotFound.into();
+        assert!(matches!(zip, Error::Zip(_)));
+        let xml: Error = openxml_xml::RawElement::parse("<a").unwrap_err().into();
+        assert!(matches!(xml, Error::Xml(_)));
+    }
+}

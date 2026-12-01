@@ -82,6 +82,22 @@ impl Presentation {
         Self::from_package(Package::from_bytes(bytes)?)
     }
 
+    /// Reads a password-encrypted presentation (feature `crypto`): Standard or
+    /// Agile encryption, as Office writes them. A wrong password is
+    /// [`openxml_opc::Error::WrongPassword`].
+    #[cfg(feature = "crypto")]
+    pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self> {
+        Self::from_package(Package::from_encrypted_bytes(bytes, password)?)
+    }
+
+    /// The presentation encrypted with `password` (feature `crypto`): Agile
+    /// encryption with AES-256 and SHA-512, as current Office versions
+    /// write.
+    #[cfg(feature = "crypto")]
+    pub fn to_encrypted_bytes(&mut self, password: &str) -> Result<Vec<u8>> {
+        Ok(openxml_opc::crypto::encrypt(&self.to_bytes()?, password)?)
+    }
+
     /// Reads a presentation from a seekable reader.
     pub fn from_reader<R: Read + Seek>(reader: R) -> Result<Self> {
         Self::from_package(Package::open(reader)?)

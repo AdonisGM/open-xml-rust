@@ -14,6 +14,11 @@ openxml-opc = { workspace = true }
 openxml-schema = { workspace = true }
 openxml-xml = { workspace = true }
 
+[features]
+default = []
+# Password-encrypted files (MS-OFFCRYPTO), through openxml-opc.
+crypto = ["openxml-opc/crypto"]
+
 [dev-dependencies]
 openxml-testkit = { workspace = true }
 

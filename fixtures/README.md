@@ -4,6 +4,8 @@
 |-----------|----------|
 | `ecma/`   | `PivotTableFormats.xlsx` from the ECMA-376 Part 1 distribution (`OfficeOpenXML-SpreadsheetMLStyles.zip`). |
 | `poi/`    | Real-world documents from Apache POI's test data (see `poi/NOTICE.md`). |
+| `sdk/`    | Documents from the Open XML SDK's test assets (see `sdk/NOTICE.md`). |
+| `encrypted/` | Password-encrypted packages from both, renamed with an `.encrypted` suffix (see `encrypted/NOTICE.md`). |
 
 `crates/openxml-schema/tests/corpus.rs` round-trips every XML part of every
 file here. Point `OPENXML_CORPUS` at a larger directory to run the same test

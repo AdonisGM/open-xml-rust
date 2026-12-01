@@ -10,6 +10,19 @@ repository.workspace = true
 [dependencies]
 openxml-xml = { workspace = true }
 zip = { workspace = true }
+cfb = { workspace = true, optional = true }
+aes = { workspace = true, optional = true }
+cbc = { workspace = true, optional = true }
+ecb = { workspace = true, optional = true }
+sha1 = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+
+[features]
+default = []
+# Encrypted packages (MS-OFFCRYPTO): opening with a password, encrypting.
+crypto = ["dep:cfb", "dep:aes", "dep:cbc", "dep:ecb", "dep:sha1", "dep:sha2", "dep:hmac", "dep:getrandom"]
 
 [lints]
 workspace = true

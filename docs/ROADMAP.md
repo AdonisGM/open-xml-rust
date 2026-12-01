@@ -73,6 +73,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
 | A | Done where Office samples exist | Formula engine, external links, calculation chain upkeep, pivot tables, building blocks, citations, mail merge, SmartArt (reading). **Blocked, no Office-authored sample:** Flat OPC, font embedding. Results below |
 | 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
+| 5 | In progress | Semantic validator, version-aware checks, encrypted packages (open and write). Digital signatures next. Results below |
 
 ### Phase 2 findings (extension spike)
 
@@ -271,6 +272,49 @@ Found on the way: Office 2008 for Mac writes the first edition's
 `PreserveElements` and `PreserveAttributes` (checking their names), as
 the Open XML SDK does.
 
+### Phase 5 results (validator and security)
+
+**Semantic validator** (`openxml_core::validate::check_package`, run by
+`openxml validate` and by the test kit's `validate_package`): relationship
+targets and ids, typed references (pictures, headers and footers,
+hyperlinks, charts), Word styles, numbering, comments, notes and paragraph
+ids, Excel sheets, defined names, cell styles, shared strings, tables and
+merged cells, PowerPoint slide, master and shape ids. References Office
+itself leaves dangling (styles, comments, notes, repeated paragraph ids)
+are warnings, the rest errors. Gate: 0 errors on the 1 227 Office-authored
+documents of the corpus (92 warnings), and seeded defects found exactly.
+
+**Version-aware checks** (`openxml_core::versions::minimum_version`, shown
+by `openxml compat`): the oldest Office version that reads every part
+without a markup compatibility mismatch, from the Open XML SDK's table of
+extension namespaces (fourteen inferred, marked so). Gate: no Office file
+needs a newer Office than the one that saved it (`AppVersion`): 0
+exceptions in the fixtures; in the 1 225 Office files of the corpus only
+four Open XML SDK test files that carry Word 2010 markup in its
+pre-release namespace, which no released version reads.
+
+**Encrypted packages** (`openxml_opc::crypto`, feature `crypto`, also on
+`Document`, `Workbook` and `Presentation` as `from_encrypted_bytes` and
+`to_encrypted_bytes`): reading Standard encryption (AES, versions 3.2 and
+4.2) and Agile encryption (AES with SHA-1 to SHA-512, with the integrity
+check); writing Agile encryption with AES-256 and SHA-512 as current
+Office does, with Office's data space streams. Opening an encrypted file
+without a password says so (`Error::Encrypted`); a binary Office file is
+`Error::CompoundFile`; a wrong password is `Error::WrongPassword`.
+
+| Check | Result |
+|-------|--------|
+| Office files decrypted, content asserted | 4 (Standard 3.2 and 4.2, Agile SHA-1 and SHA-512; Apache POI) |
+| Wrong passwords, malformed and fuzzed files | clean errors, no panic |
+| Our files decrypted by msoffcrypto-tool 5.4.2 (independent implementation), with integrity check | identical bytes |
+| msoffcrypto-tool's files decrypted by us | identical bytes |
+| Our files opened by Office | not checked: samples kept in `target/office-samples` |
+
+New dependencies, all behind `crypto`: `cfb`, `aes`, `cbc`, `ecb`, `sha1`,
+`sha2`, `hmac`, `getrandom` (RustCrypto and friends, MIT or Apache-2.0).
+`scripts/check.sh` and `coverage.sh` run with `--all-features`; clippy
+also runs without features.
+
 ### Deferred documentation
 
 Writing documentation was paused at the user's request (December 2026) to
@@ -295,6 +339,9 @@ here instead and done in one pass later.
 - Guide pages for the phase 4 features (comment replies, threaded
   comments, text boxes, Office 2016 charts), with examples, and the note
   on placeholder fallbacks.
+- Guide pages for phase 5: validation (errors and warnings, `openxml
+  validate`), the minimum Office version, encrypted files (the `crypto`
+  feature, passwords, what is written).
 
 - The API reference published with the site (`docs.yml`) is 315 MB of
   rustdoc (165 MB for `openxml-schema`), within the 1 GB Pages limit;
