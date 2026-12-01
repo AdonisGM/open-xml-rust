@@ -55,6 +55,7 @@
 
 #![warn(missing_docs)]
 
+mod bibliography;
 mod bookmarks;
 mod building_blocks;
 mod chart;
@@ -82,6 +83,7 @@ mod util;
 mod vml;
 mod walk;
 
+pub use bibliography::{Citation, Person, Source};
 pub use bookmarks::Bookmark;
 pub use building_blocks::BuildingBlock;
 pub use comments::{Comment, NewComment};

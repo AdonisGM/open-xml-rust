@@ -63,3 +63,8 @@ page fields, data fields with several functions).
 Building blocks, from `TestDataStorage/v2FxTestFiles/wordprocessing/content
 control` (Word): `sdtcontents.docx` (content controls with placeholder
 building blocks).
+
+Citations, from `TestDataStorage/v2FxTestFiles/wordprocessing/Normalize`
+and `TestDataStorage/O14ISOStrict/Word` (Word): `p in sdt.docx` (a source,
+a citation and a bibliography), `BookAuthor-Book Author.docx` (a source in
+an ISO Strict document).
