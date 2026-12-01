@@ -10,27 +10,97 @@
 use std::collections::BTreeMap;
 
 use openxml_opc::Package;
+use openxml_schema::w14;
 use openxml_schema::wml::{self, EG_BlockLevelElts};
-use openxml_schema::{a14, w14};
 use openxml_testkit::{Validation, office_files, validate_xml_with, workspace_root};
 use openxml_xml::compare::semantic_diff;
 use openxml_xml::mce::{self, Config};
 use openxml_xml::rt::{Census, census};
 use openxml_xml::{HexBinary, Ns, RawElement, decode_xml_bytes};
 
-/// The generated extension namespaces.
-const GENERATED: &[Ns] = &[Ns::W14, Ns::A14];
-
+/// Whether a namespace is one of the generated extension namespaces (the
+/// list comes from the generated code, so namespaces added to the
+/// generator are examined without editing these tests).
 fn is_generated(ns: Ns) -> bool {
-    GENERATED.contains(&ns)
+    openxml_schema::EXTENSION_NAMESPACES.contains(&ns)
 }
 
-fn attribute_module_check(ns: Ns, local: &str, value: &str) -> Option<bool> {
-    match ns {
-        Ns::W14 => w14::attributes::is_valid(local, value),
-        Ns::A14 => a14::attributes::is_valid(local, value),
-        _ => None,
+/// The vendored schemas of the generated extension namespaces, every
+/// schema after the extension schemas it imports (xmllint loads a
+/// namespace once, so an included wrapper must come first).
+fn extension_schemas() -> Vec<std::path::PathBuf> {
+    let dir = workspace_root().join("schemas/microsoft");
+    let schemas: Vec<(Ns, std::path::PathBuf, String)> = openxml_schema::EXTENSION_NAMESPACES
+        .iter()
+        .map(|ns| {
+            let path = dir.join(format!("{}.xsd", ns.prefix()));
+            let text = std::fs::read_to_string(&path).unwrap();
+            (*ns, path, text)
+        })
+        .collect();
+    let imports = |text: &str| -> Vec<Ns> {
+        text.split("<xsd:import ")
+            .skip(1)
+            .filter_map(|t| t.split("namespace=\"").nth(1)?.split('"').next())
+            .filter_map(Ns::from_uri)
+            .collect()
+    };
+    let mut ordered = Vec::new();
+    let mut done: Vec<Ns> = Vec::new();
+    while done.len() < schemas.len() {
+        let before = done.len();
+        for (ns, path, text) in &schemas {
+            if done.contains(ns) {
+                continue;
+            }
+            let waiting = imports(text)
+                .into_iter()
+                .any(|i| is_generated(i) && i != *ns && !done.contains(&i));
+            if !waiting {
+                done.push(*ns);
+                ordered.push(path.clone());
+            }
+        }
+        assert!(done.len() > before, "import cycle among the extension schemas");
     }
+    ordered
+}
+
+#[test]
+fn the_generated_extension_list_drives_these_tests() {
+    let mut listed: Vec<&str> = openxml_schema::EXTENSION_NAMESPACES
+        .iter()
+        .map(|n| n.prefix())
+        .collect();
+    listed.sort();
+    // Keep in step with openxml_codegen::EXTENSIONS.
+    assert_eq!(listed, ["a14", "w14"]);
+    assert!(
+        openxml_schema::EXTENSION_NAMESPACES
+            .iter()
+            .all(|n| n.is_extension())
+    );
+    // w14 imports a14, so a14 comes first.
+    let order: Vec<String> = extension_schemas()
+        .iter()
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(order, ["a14", "w14"]);
+    // The dispatcher covers every module with descriptors.
+    assert_eq!(
+        openxml_schema::attribute_is_valid(Ns::W14, "paraId", "0A0B0C0D"),
+        Some(true)
+    );
+    assert_eq!(
+        openxml_schema::attribute_is_valid(Ns::W14, "paraId", "xyz"),
+        Some(false)
+    );
+    assert_eq!(openxml_schema::attribute_is_valid(Ns::W14, "nope", "1"), None);
+    assert_eq!(
+        openxml_schema::attribute_is_valid(Ns::R, "id", "rId1"),
+        Some(true)
+    );
+    assert_eq!(openxml_schema::attribute_is_valid(Ns::W, "val", "1"), None);
 }
 
 /// Every XML part of every fixture, parsed as raw XML.
@@ -114,7 +184,7 @@ fn every_extension_node_of_the_fixtures_has_a_generated_type() {
             let name = format!("{}:{}", a.name.ns.prefix(), a.name.local);
             *attrs_by_name.entry(name.clone()).or_default() += 1;
             namespaces_seen.insert(a.name.ns.prefix());
-            match attribute_module_check(a.name.ns, &a.name.local, &a.value) {
+            match openxml_schema::attribute_is_valid(a.name.ns, &a.name.local, &a.value) {
                 Some(true) => {}
                 Some(false) => problems.push(format!("{at}: {name}={:?} is not a valid value", a.value)),
                 None => problems.push(format!("{at}: {name} has no descriptor")),
@@ -229,16 +299,9 @@ fn with_group_members_global(file: &std::path::Path) -> std::path::PathBuf {
 
 #[test]
 fn extension_elements_validate_against_the_microsoft_schemas() {
-    // Dependencies first: w14 imports a14, and xmllint loads a namespace once.
-    let schemas: Vec<_> = ["a14", "w14"]
+    let schemas: Vec<_> = extension_schemas()
         .iter()
-        .map(|p| {
-            with_group_members_global(
-                &workspace_root()
-                    .join("schemas/microsoft")
-                    .join(format!("{p}.xsd")),
-            )
-        })
+        .map(|p| with_group_members_global(p))
         .collect();
     let mut checked = 0;
     let mut seen = std::collections::BTreeSet::new();
@@ -246,19 +309,21 @@ fn extension_elements_validate_against_the_microsoft_schemas() {
         let (mut elements, mut attributes) = (Vec::new(), Vec::new());
         extension_nodes(&root, &mut elements, &mut attributes);
         for e in elements {
-            // One instance of each element name is enough for xmllint.
-            let key = format!("{}:{}", e.name.ns.prefix(), e.name.local);
-            if !seen.insert(key.clone()) {
+            // Each distinct instance once.
+            let xml = e.to_xml();
+            if !seen.insert(xml.clone()) {
                 continue;
             }
-            match validate_xml_with(&e.to_xml(), &schemas) {
+            let key = format!("{}:{}", e.name.ns.prefix(), e.name.local);
+            match validate_xml_with(&xml, &schemas) {
                 Ok(Validation::Valid) => checked += 1,
                 Ok(Validation::Skipped) => return,
-                Err(msg) => panic!("{at}: {key} is invalid:\n{msg}\n{}", e.to_xml()),
+                Err(msg) => panic!("{at}: {key} is invalid:\n{msg}\n{xml}"),
             }
         }
     }
-    // w14:ligatures (a group member), w14:docId and a14:useLocalDpi.
+    // w14:ligatures (a group member), w14:docId and a14:useLocalDpi, with
+    // their value variants.
     assert!(checked >= 3, "{checked}");
     // An invalid instance is reported.
     let bad = r#"<w14:checkbox xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:bogus/></w14:checkbox>"#;

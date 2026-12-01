@@ -49,6 +49,13 @@ made by `tools/ms_schemas.py`:
   `ST_HexColorRGB`, `ST_UnsignedDecimalNumber`, and `ST_TextLanguageID`, now
   `ST_Lang`) point at that namespace (`relocated_type_references` in
   `index.json`);
+* a restriction with numeric facets whose base the fifth edition turned into
+  a union (facets do not apply to unions) restricts the union's numeric
+  member instead: `a14:ST_SaturationAmount` restricts `a:ST_PercentageDecimal`
+  rather than `a:ST_Percentage` (`retargeted_restrictions` in `index.json`);
+* an `xsd:import` is added for every namespace a schema references without
+  importing it (`p173`, `p188`, `p223`, `p228`, `pc2`, `xltc2`, `xnsv`,
+  `iact`; `added_imports` in `index.json`);
 * a namespace published in two documents with different content is merged
   into one file (`w14`: [MS-DOCX] §5.1 and [MS-ODRAWXML] §5.3), each part
   preceded by a comment naming its source (`merged_from` in `index.json`).

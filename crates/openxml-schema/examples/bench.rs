@@ -66,6 +66,21 @@ fn main() {
         |x| sml::elements::WORKSHEET.parse(x).unwrap(),
         |v| sml::elements::WORKSHEET.to_xml(v),
     );
+    // Excel 2010+ writes x14ac:dyDescent on every row: unknown to the
+    // ECMA-376 types, kept in extra_attrs.
+    let ws_ext = ws
+        .replacen(
+            "<worksheet ",
+            r#"<worksheet xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" "#,
+            1,
+        )
+        .replace("<row r=", r#"<row x14ac:dyDescent="0.25" r="#);
+    measure(
+        "worksheet 100k rows x 10 cells, x14ac:dyDescent on each row",
+        &ws_ext,
+        |x| sml::elements::WORKSHEET.parse(x).unwrap(),
+        |v| sml::elements::WORKSHEET.to_xml(v),
+    );
     let doc = document_xml(100_000);
     measure(
         "document 100k paragraphs",

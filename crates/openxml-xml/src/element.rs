@@ -452,6 +452,14 @@ pub mod rt {
     /// Runs `f` and counts the content typed readers keep as raw XML while
     /// it runs (on this thread). Nested calls count into the innermost.
     pub fn census<R>(f: impl FnOnce() -> R) -> (R, Census) {
+        struct Active;
+        impl Drop for Active {
+            fn drop(&mut self) {
+                ACTIVE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        ACTIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _active = Active;
         let outer = CENSUS.with(|c| c.borrow_mut().replace(Census::default()));
         let result = f();
         let census = CENSUS
@@ -460,11 +468,23 @@ pub mod rt {
         (result, census)
     }
 
+    /// Number of censuses running on any thread. Readers skip the
+    /// thread-local entirely while it is zero, so unknown content (Excel
+    /// writes `x14ac:dyDescent` on every row) costs one relaxed load.
+    static ACTIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    fn active() -> bool {
+        ACTIVE.load(std::sync::atomic::Ordering::Relaxed) != 0
+    }
+
     fn clark(name: &RawName) -> String {
         format!("{{{}}}{}", name.uri(), name.local)
     }
 
     fn note_element(e: &RawElement) {
+        if !active() {
+            return;
+        }
         CENSUS.with(|c| {
             if let Some(census) = c.borrow_mut().as_mut() {
                 *census.elements.entry(clark(&e.name)).or_default() += 1;
@@ -473,7 +493,7 @@ pub mod rt {
     }
 
     fn note_attribute(a: &RawAttribute) {
-        if matches!(a.name.ns, Ns::XMLNS | Ns::XML | Ns::MC) {
+        if !active() || matches!(a.name.ns, Ns::XMLNS | Ns::XML | Ns::MC) {
             return;
         }
         CENSUS.with(|c| {

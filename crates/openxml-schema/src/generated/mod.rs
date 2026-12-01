@@ -864,6 +864,22 @@ pub fn round_trip_xml(xml: &str) -> Option<openxml_xml::Result<String>> {
     })
 }
 
+/// The Microsoft extension namespaces generated into this crate.
+pub const EXTENSION_NAMESPACES: &[openxml_xml::Ns] = &[openxml_xml::Ns::A14, openxml_xml::Ns::W14];
+
+/// Whether `value` is valid for the attribute descriptor `{ns}local` of any module
+/// (`None` if no module has such a descriptor).
+pub fn attribute_is_valid(ns: openxml_xml::Ns, local: &str, value: &str) -> Option<bool> {
+    use openxml_xml::Ns;
+    match ns {
+        Ns::R => shared_relationship_reference::attributes::is_valid(local, value),
+        Ns::O => vml_office::attributes::is_valid(local, value),
+        Ns::A14 => a14::attributes::is_valid(local, value),
+        Ns::W14 => w14::attributes::is_valid(local, value),
+        _ => None,
+    }
+}
+
 /// Whether `(ns, local)` names a global element of the schemas.
 pub fn is_known_root(ns: openxml_xml::Ns, local: &str) -> bool {
     use openxml_xml::Ns;

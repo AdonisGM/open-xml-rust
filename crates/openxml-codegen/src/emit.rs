@@ -39,6 +39,35 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
         }
     }
     root.push_str("        _ => return None,\n    })\n}\n");
+    // The extension namespaces compiled in, and attribute checks across
+    // modules (the gate tests use them, so a new namespace is examined
+    // without editing the tests).
+    let extensions: Vec<String> = krate
+        .modules
+        .iter()
+        .filter(|m| crate::lower::ns_by_ident(&m.ns).is_extension())
+        .map(|m| format!("openxml_xml::Ns::{}", m.ns))
+        .collect();
+    let _ = writeln!(
+        root,
+        "\n/// The Microsoft extension namespaces generated into this crate.\npub const EXTENSION_NAMESPACES: &[openxml_xml::Ns] = &[{}];",
+        extensions.join(", ")
+    );
+    root.push_str(
+        "\n/// Whether `value` is valid for the attribute descriptor `{ns}local` of any module\n\
+         /// (`None` if no module has such a descriptor).\n\
+         pub fn attribute_is_valid(ns: openxml_xml::Ns, local: &str, value: &str) -> Option<bool> {\n\
+         \x20   use openxml_xml::Ns;\n\
+         \x20   match ns {\n",
+    );
+    for m in krate.modules.iter().filter(|m| !m.attributes.is_empty()) {
+        let _ = writeln!(
+            root,
+            "        Ns::{} => {}::attributes::is_valid(local, value),",
+            m.ns, m.name
+        );
+    }
+    root.push_str("        _ => None,\n    }\n}\n");
     root.push_str(
         "\n/// Whether `(ns, local)` names a global element of the schemas.\n\
          pub fn is_known_root(ns: openxml_xml::Ns, local: &str) -> bool {\n\
