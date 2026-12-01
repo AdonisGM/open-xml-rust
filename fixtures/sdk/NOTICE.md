@@ -55,3 +55,7 @@ files), so the SDK's tooling rewrote those parts. Tests pin the package
 structure from these files (relationship and content types, part names,
 `mc:Choice Requires`, the alternate content shape) and the chart data,
 not the formatting of the chartex XML.
+
+Pivot tables, from `TestDataStorage/v2FxTestFiles/spreadsheet` (Excel
+2007): `Pivot2.xlsx` (three pivot tables on an external data connection,
+page fields, data fields with several functions).
