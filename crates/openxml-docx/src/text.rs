@@ -186,6 +186,35 @@ fn push_runs<'a>(items: &'a [EG_PContent], out: &mut Vec<&'a wml::CT_R>) {
 }
 
 /// Visible runs of paragraph content in document order (deleted runs excluded).
+/// An item of a run in document order: schema content, or a foreign
+/// element such as `mc:AlternateContent`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum RunItem<'a> {
+    Content(&'a wml::EG_RunInnerContent),
+    Foreign(&'a openxml_xml::RawElement),
+}
+
+/// The items of a run in document order. A foreign element read before the
+/// run content (for example the `mc:AlternateContent` Word puts first in a
+/// run) is kept in `extra_children`, one read after content in
+/// `run_inner_content` as `Other`, and one after the last item again in
+/// `extra_children`.
+pub(crate) fn run_items(r: &wml::CT_R) -> Vec<RunItem<'_>> {
+    let extras = |before: bool| {
+        r.extra_children
+            .iter()
+            .filter(move |x| (x.anchor < 2) == before)
+            .map(|x| RunItem::Foreign(&x.element))
+    };
+    extras(true)
+        .chain(r.run_inner_content.iter().map(|c| match c {
+            wml::EG_RunInnerContent::Other(e) => RunItem::Foreign(e),
+            c => RunItem::Content(c),
+        }))
+        .chain(extras(false))
+        .collect()
+}
+
 pub(crate) fn runs(items: &[EG_PContent]) -> Vec<&wml::CT_R> {
     let mut out = Vec::new();
     push_runs(items, &mut out);

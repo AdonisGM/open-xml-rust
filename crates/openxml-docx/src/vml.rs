@@ -11,7 +11,7 @@ use openxml_opc::PartName;
 use openxml_schema::wml::{self, EG_BlockLevelElts, EG_PContent, EG_RunInnerContent};
 use openxml_schema::{dml, wps};
 use openxml_xml::mce::{self, Config};
-use openxml_xml::{Ns, RawAttribute, RawElement, RawNode, escape_attr};
+use openxml_xml::{Ns, RawElement, RawNode, escape_attr};
 
 use crate::document::{Document, Shared};
 use crate::drawing::{
@@ -20,7 +20,7 @@ use crate::drawing::{
 };
 use crate::paragraph::ParagraphMut;
 use crate::section::{HeaderFooterKind, HeaderFooterType};
-use crate::text;
+use crate::text::{self, RunItem};
 use crate::util::parse_rgb;
 
 const NAMESPACES: &str = r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
@@ -306,17 +306,16 @@ impl ParagraphMut<'_> {
         let EG_RunInnerContent::Pict(fallback) = fallback else {
             unreachable!("pict() builds a picture")
         };
-        let alternate = alternate_content(
-            RawElement::from_typed(&choice, Ns::W, "drawing"),
-            RawElement::from_typed(&*fallback, Ns::W, "pict"),
+        let alternate = mce::alternate_content(
+            (Ns::WPS.prefix(), Ns::WPS.uri()),
+            vec![RawElement::from_typed(&choice, Ns::W, "drawing")],
+            vec![RawElement::from_typed(&*fallback, Ns::W, "pict")],
         );
         self.p.p_content.push(EG_PContent::R(Box::new(wml::CT_R {
             run_inner_content: vec![EG_RunInnerContent::Other(Box::new(alternate))],
             ..Default::default()
         })));
-        // Word declares the prefixes on the root of the part.
-        self.shared.root_namespaces.push((self.part.clone(), Ns::MC));
-        self.shared.root_namespaces.push((self.part.clone(), Ns::WPS));
+        self.declare_on_root(&[(Ns::MC.prefix(), Ns::MC.uri()), (Ns::WPS.prefix(), Ns::WPS.uri())]);
         Ok(self)
     }
 }
@@ -364,26 +363,6 @@ fn text_box_shape(
         },
     )));
     Ok(shape)
-}
-
-/// `mc:AlternateContent` with a `wps` choice and a fallback.
-fn alternate_content(choice: RawElement, fallback: RawElement) -> RawElement {
-    let mut c = RawElement::new(Ns::MC, "Choice");
-    // Declared here too, so that `Requires` resolves even when the root
-    // binds the prefix differently (redundant declarations are not written).
-    c.attributes.push(RawAttribute::namespace_declaration(
-        Ns::WPS.prefix(),
-        Ns::WPS.uri(),
-    ));
-    c.attributes
-        .push(RawAttribute::new(Ns::NONE, "Requires", Ns::WPS.prefix()));
-    c.children.push(RawNode::Element(choice));
-    let mut f = RawElement::new(Ns::MC, "Fallback");
-    f.children.push(RawNode::Element(fallback));
-    let mut ac = RawElement::new(Ns::MC, "AlternateContent");
-    ac.children.push(RawNode::Element(c));
-    ac.children.push(RawNode::Element(f));
-    ac
 }
 
 /// Text box contents (`w:txbxContent`) inside a raw VML or DrawingML tree.
@@ -462,31 +441,19 @@ impl Document {
         let mut contents = Vec::new();
         crate::walk::walk_blocks_ref(&self.body().block_level_elts, &mut |p| {
             for r in text::runs(&p.p_content) {
-                // Foreign elements before the run content (such as an
-                // `mc:AlternateContent` opening the run) are kept apart.
-                let extras = |before: bool| {
-                    r.extra_children
-                        .iter()
-                        .filter(move |x| (x.anchor < 2) == before)
-                        .map(|x| &x.element)
-                };
-                let alternate = |e: &RawElement, contents: &mut Vec<wml::CT_TxbxContent>| {
-                    if let Some(branch) = mce::selected_branch(e, &config, root) {
-                        text_box_contents(branch, contents);
-                    }
-                };
-                for e in extras(true) {
-                    alternate(e, &mut contents);
-                }
-                for c in &r.run_inner_content {
-                    match c {
-                        EG_RunInnerContent::Pict(p) => {
+                for item in text::run_items(r) {
+                    match item {
+                        RunItem::Foreign(e) => {
+                            if let Some(branch) = mce::selected_branch(e, &config, root) {
+                                text_box_contents(branch, &mut contents);
+                            }
+                        }
+                        RunItem::Content(EG_RunInnerContent::Pict(p)) => {
                             for e in &p.any {
                                 text_box_contents(e, &mut contents);
                             }
                         }
-                        EG_RunInnerContent::Other(e) => alternate(e, &mut contents),
-                        EG_RunInnerContent::Drawing(d) => {
+                        RunItem::Content(EG_RunInnerContent::Drawing(d)) => {
                             for choice in &d.choice {
                                 let graphic = match choice {
                                     wml::CT_Drawing_Choice::Inline(i) => i.graphic.as_deref(),
@@ -502,11 +469,8 @@ impl Document {
                                 }
                             }
                         }
-                        _ => {}
+                        RunItem::Content(_) => {}
                     }
-                }
-                for e in extras(false) {
-                    alternate(e, &mut contents);
                 }
             }
         });

@@ -81,6 +81,10 @@ fn mutated_parts_never_panic() {
         "poi/shapes-with-text.docx",
         "poi/SingleCellTable.xlsx",
         "poi/testComment.docx",
+        // Office 2016 charts (chartex parts), one with a renamed element.
+        "sdk/Of16-02.pptx",
+        "sdk/Of16-03.docx",
+        "sdk/Of16-09-UnknownElement.docx",
     ] {
         let pkg = Package::open_path(fixture(name)).unwrap();
         for (_, part) in pkg.parts() {

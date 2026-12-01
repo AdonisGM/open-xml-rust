@@ -198,11 +198,22 @@ fn committed_fixtures_have_required_content() {
     }
     assert!(checked > 500);
     // The only documents with problems are known to be invalid: bar-chart.pptx
-    // (written by Apache POI) stores negative axis ids in xsd:unsignedInt attributes.
+    // (written by Apache POI) stores negative axis ids in xsd:unsignedInt
+    // attributes, and the Open XML SDK's Of16-09-UnknownElement.docx renamed
+    // cx:chartData on purpose.
+    const BROKEN_CHART_EX: &str = "Of16-09-UnknownElement.docx/word/charts/chartEx1.xml: /cx:chartSpace: missing required child element cx:chartData";
     let unexpected: Vec<_> = issues
         .iter()
-        .filter(|i| !i.starts_with("bar-chart.pptx/ppt/charts/chart1.xml"))
+        .filter(|i| !i.starts_with("bar-chart.pptx/ppt/charts/chart1.xml") && i.as_str() != BROKEN_CHART_EX)
         .collect();
     assert!(unexpected.is_empty(), "{unexpected:#?}");
-    assert!(issues.iter().all(|i| i.contains("invalid value \"-18")));
+    assert!(
+        issues
+            .iter()
+            .all(|i| i.contains("invalid value \"-18") || i == BROKEN_CHART_EX)
+    );
+    assert!(
+        issues.iter().any(|i| i == BROKEN_CHART_EX),
+        "the renamed element is reported"
+    );
 }

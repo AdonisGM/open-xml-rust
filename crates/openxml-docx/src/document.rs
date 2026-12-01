@@ -9,7 +9,7 @@ use openxml_opc::known::{content_types as ct, rel_types};
 use openxml_opc::{CoreProperties, Package, PartName, w3cdtf_now};
 use openxml_schema::shared_extended_properties as ep;
 use openxml_schema::wml::{self, EG_BlockLevelElts, EG_ContentBlockContent};
-use openxml_xml::{ElementDef, Ns};
+use openxml_xml::ElementDef;
 
 use crate::numbering::ListKind;
 use crate::paragraph::{Paragraph, ParagraphMut};
@@ -57,7 +57,7 @@ pub(crate) struct Shared {
     /// Namespaces to declare on the root element of a part when it is next
     /// written (as Word does for `mc` and `wps`, which content inside the
     /// part refers to by prefix).
-    pub root_namespaces: Vec<(PartName, Ns)>,
+    pub root_namespaces: Vec<(PartName, &'static str, &'static str)>,
 }
 
 /// Returns the typed part in `slot`, creating the part (named `name`, or
@@ -997,23 +997,14 @@ fn read_typed<T: openxml_xml::XmlRead>(
     )
 }
 
-/// Declares on a part's root the namespaces queued for it, unless the
-/// prefix is already bound there.
+/// Declares on a part's root the namespaces (prefix, URI) queued for it.
 fn declare_root_namespaces(
-    pending: &[(PartName, Ns)],
+    pending: &[(PartName, &'static str, &'static str)],
     part: &PartName,
     attrs: &mut Vec<openxml_xml::RawAttribute>,
 ) {
-    for (_, ns) in pending.iter().filter(|(p, _)| p == part) {
-        let bound = attrs
-            .iter()
-            .any(|a| a.is_namespace_declaration() && &*a.name.local == ns.prefix());
-        if !bound {
-            attrs.push(openxml_xml::RawAttribute::namespace_declaration(
-                ns.prefix(),
-                ns.uri(),
-            ));
-        }
+    for (_, prefix, uri) in pending.iter().filter(|(p, _, _)| p == part) {
+        openxml_xml::mce::declare_namespace(attrs, prefix, uri);
     }
 }
 

@@ -25,7 +25,7 @@ const STYLES: &str = concat!(
     r#"</styleSheet>"#
 );
 
-fn text_cell(r: &str, text: &str) -> CT_Cell {
+pub(crate) fn text_cell(r: &str, text: &str) -> CT_Cell {
     CT_Cell {
         r: Some(r.to_owned()),
         t: Some(ST_CellType::InlineStr),
@@ -37,7 +37,7 @@ fn text_cell(r: &str, text: &str) -> CT_Cell {
     }
 }
 
-fn number_cell(r: &str, v: f64) -> Option<CT_Cell> {
+pub(crate) fn number_cell(r: &str, v: f64) -> Option<CT_Cell> {
     v.is_finite().then(|| CT_Cell {
         r: Some(r.to_owned()),
         v: Some(format!("{v}")),
@@ -95,6 +95,11 @@ pub fn data_sheet(chart: &Chart) -> CT_Worksheet {
 
 /// Builds the `.xlsx` package that holds the chart data.
 pub fn embedded_workbook(chart: &Chart) -> Vec<u8> {
+    workbook_with_sheet(&data_sheet(chart))
+}
+
+/// A workbook whose only sheet, [`DATA_SHEET`], is `sheet`.
+pub(crate) fn workbook_with_sheet(data: &CT_Worksheet) -> Vec<u8> {
     let mut pkg = Package::new();
     let workbook = PartName::new("/xl/workbook.xml").expect("valid name");
     let sheet = PartName::new("/xl/worksheets/sheet1.xml").expect("valid name");
@@ -122,7 +127,7 @@ pub fn embedded_workbook(chart: &Chart) -> Vec<u8> {
     pkg.add_part(
         sheet.clone(),
         ct::SML_WORKSHEET,
-        sml::elements::WORKSHEET.to_bytes(&data_sheet(chart)),
+        sml::elements::WORKSHEET.to_bytes(data),
     )
     .expect("new part");
     let id = pkg

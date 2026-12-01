@@ -1,4 +1,6 @@
-//! DrawingML charts (ECMA-376 Part 1 §21.2) for Word, Excel and PowerPoint.
+//! DrawingML charts (ECMA-376 Part 1 §21.2) for Word, Excel and PowerPoint,
+//! and Office 2016 charts (waterfall, box and whisker, sunburst, treemap;
+//! see [`ChartEx`]).
 //!
 //! A [`Chart`] describes a chart independently of the host format: kind,
 //! categories, series, title, legend, axis titles and labels. It is turned
@@ -25,12 +27,17 @@
 #![warn(missing_docs)]
 
 mod build;
+mod chartex;
 mod package;
 mod read;
 mod spec;
 mod workbook;
 
 pub use build::{DATA_SHEET, DataSource, column_name};
+pub use chartex::{
+    CHART_EX_REQUIRES, CHART_EX_URI, ChartEx, ChartExInfo, ChartExKind, ChartExSeriesInfo,
+    chart_ex_graphic_data, chart_ex_rel_id, insert_chart_ex, read_chart_ex,
+};
 pub use package::{
     CHART_URI, ChartData, InsertedChart, XLSX_CONTENT_TYPE, chart_reference, chart_rel_id, graphic_data,
     insert_chart,

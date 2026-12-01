@@ -495,6 +495,17 @@ pub(crate) fn picture_data(
     }
 }
 
+impl ParagraphMut<'_> {
+    /// Queues namespace declarations (prefix, URI) for the root of the part
+    /// holding the paragraph, written when the part is next saved (Word
+    /// declares the prefixes that `mc:Choice/@Requires` names there).
+    pub(crate) fn declare_on_root(&mut self, namespaces: &[(&'static str, &'static str)]) {
+        for (prefix, uri) in namespaces {
+            self.shared.root_namespaces.push((self.part.clone(), prefix, uri));
+        }
+    }
+}
+
 /// Builds a `w:drawing` from graphic data, inline or floating.
 pub(crate) fn drawing(
     data: dml::CT_GraphicalObjectData,

@@ -390,6 +390,70 @@ pub fn selected_branch<'a>(
     None
 }
 
+/// Builds `mc:AlternateContent` with one `mc:Choice` that requires the
+/// namespace `requires` (prefix, URI) and holds `choice`, and an
+/// `mc:Fallback` holding `fallback` (Part 3 §10.2).
+///
+/// The choice declares the prefix itself, so that `Requires` resolves
+/// wherever the element is written; producers such as Office also declare
+/// it on the part's root (see [`declare_namespace`]), which makes the
+/// choice's declaration redundant, and the writer then leaves it out.
+///
+/// ```
+/// use openxml_xml::mce::{self, Config};
+/// use openxml_xml::{Ns, RawElement};
+///
+/// let ac = mce::alternate_content(
+///     ("p14", "http://schemas.microsoft.com/office/powerpoint/2010/main"),
+///     vec![RawElement::new(Ns::P, "new")],
+///     vec![RawElement::new(Ns::P, "old")],
+/// );
+/// let branch = mce::selected_branch(&ac, &Config::ecma376(), &[]).unwrap();
+/// assert!(branch.name.is(Ns::MC, "Fallback"));
+/// assert_eq!(branch.elements().next().unwrap().name.local.as_ref(), "old");
+/// # Ok::<(), openxml_xml::Error>(())
+/// ```
+pub fn alternate_content(
+    requires: (&str, &str),
+    choice: Vec<RawElement>,
+    fallback: Vec<RawElement>,
+) -> RawElement {
+    let mut c = RawElement::new(Ns::MC, "Choice");
+    c.attributes
+        .push(RawAttribute::namespace_declaration(requires.0, requires.1));
+    c.attributes
+        .push(RawAttribute::new(Ns::NONE, "Requires", requires.0));
+    c.children.extend(choice.into_iter().map(RawNode::Element));
+    let mut f = RawElement::new(Ns::MC, "Fallback");
+    f.children.extend(fallback.into_iter().map(RawNode::Element));
+    let mut ac = RawElement::new(Ns::MC, "AlternateContent");
+    ac.children.push(RawNode::Element(c));
+    ac.children.push(RawNode::Element(f));
+    ac
+}
+
+/// Declares `prefix` for `uri` on an element's attributes (normally a part's
+/// root) unless the prefix is already bound there. Returns whether a
+/// declaration was added.
+///
+/// ```
+/// use openxml_xml::mce;
+///
+/// let mut attrs = Vec::new();
+/// assert!(mce::declare_namespace(&mut attrs, "cx1", "urn:cx1"));
+/// assert!(!mce::declare_namespace(&mut attrs, "cx1", "urn:cx1"));
+/// assert_eq!(attrs.len(), 1);
+/// ```
+pub fn declare_namespace(attrs: &mut Vec<RawAttribute>, prefix: &str, uri: &str) -> bool {
+    let bound = attrs
+        .iter()
+        .any(|a| a.is_namespace_declaration() && &*a.name.local == prefix);
+    if !bound {
+        attrs.push(RawAttribute::namespace_declaration(prefix, uri));
+    }
+    !bound
+}
+
 /// Declares `uri` on a root element and lists its prefix in `mc:Ignorable`,
 /// as producers must do before writing markup in a namespace that older
 /// consumers might not understand. Returns the prefix used:

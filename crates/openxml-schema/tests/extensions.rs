@@ -65,11 +65,19 @@ fn the_generated_extension_list_drives_these_tests() {
     assert_eq!(openxml_schema::attribute_is_valid(Ns::W, "val", "1"), None);
 }
 
+/// Fixtures that are invalid on purpose and stay out of the gates: the Open
+/// XML SDK renamed `cx:chartData` in this one to test its own reader (the
+/// robustness and reader tests use it).
+const INVALID_ON_PURPOSE: &[&str] = &["Of16-09-UnknownElement.docx"];
+
 /// Every XML part of every fixture, parsed as raw XML.
 fn fixture_parts() -> Vec<(String, RawElement)> {
     let mut out = Vec::new();
     for path in office_files(&workspace_root().join("fixtures")) {
         let file = path.file_name().unwrap().to_string_lossy().to_string();
+        if INVALID_ON_PURPOSE.contains(&file.as_str()) {
+            continue;
+        }
         let pkg = Package::open_path(&path).unwrap();
         for (name, part) in pkg.parts() {
             if !part.content_type().ends_with("xml") {

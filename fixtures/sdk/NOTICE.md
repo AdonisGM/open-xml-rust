@@ -37,3 +37,21 @@ All were written by Microsoft Office (`Application` in `docProps/app.xml`):
   comment extensions use the pre-release namespace
   `http://schemas.microsoft.com/office/word/2010/11/wordml`; kept to check
   that such documents open and keep that part untouched.
+
+Office 2016 charts (chartex), from `TestFiles` (`Application` Word or
+PowerPoint 16):
+
+* `Of16-01.docx`, `Of16-01.pptx`: waterfall;
+* `Of16-02.docx`, `Of16-02.pptx`: box and whisker (three series);
+* `Of16-03.docx`, `Of16-03.pptx`: sunburst;
+* `Of16-04.docx`: treemap;
+* `Of16-09-UnknownElement.docx`: a waterfall whose `cx:chartData` was
+  renamed on purpose by the SDK's authors (robustness input).
+
+Provenance caveat: the host parts (`document.xml`, slides, relationships,
+content types) look as Office writes them, but every `chartEx*.xml` part
+has .NET serialization traits (`" />`, and a byte order mark in the Word
+files), so the SDK's tooling rewrote those parts. Tests pin the package
+structure from these files (relationship and content types, part names,
+`mc:Choice Requires`, the alternate content shape) and the chart data,
+not the formatting of the chartex XML.
