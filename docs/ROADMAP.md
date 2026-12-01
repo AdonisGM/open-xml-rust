@@ -71,7 +71,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
 | 2 | Done | Design and tooling for the Microsoft extensions, proven on `w14` and `a14` (below) |
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
-| A | In progress | Formula engine done (below); the other items follow |
+| A | Done where Office samples exist | Formula engine, external links, calculation chain upkeep, pivot tables, building blocks, citations, mail merge, SmartArt (reading). **Blocked, no Office-authored sample:** Flat OPC, font embedding. Results below |
 | 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
 
 ### Phase 2 findings (extension spike)
@@ -248,6 +248,24 @@ aggregates while literal ones are converted; `MODE` refuses literal text;
 keep Excel's operation order (terms that cancel out differ otherwise);
 numbers become text with 15 significant digits.
 
+**Other items** (each read from Office-authored files with asserted
+content, then edited and validated):
+
+| Item | API | Office samples |
+|------|-----|----------------|
+| External links | `Workbook::external_links`, `external_value`, `set_external_link_target`, `break_external_link` | `ref-56737.xlsx`, `54399.xlsx` |
+| Calculation chain | dropped when a formula is removed; shared formula groups keep working when their master goes | `56688_1.xlsx`, `shared_formulas.xlsx` |
+| Pivot tables | `Workbook::pivot_tables`, `set_pivot_source`, `set_pivot_refresh_on_load` | `ExcelPivotTableSample.xlsx`, `Pivot2.xlsx` |
+| Building blocks | `Document::building_blocks`, `insert_building_block` (styles, lists, links come along) | `60316.docx`, `sdtcontents.docx` |
+| Citations | `Document::sources`, `add_source`, `citations`, `add_bibliography`, `ParagraphMut::add_citation` | `p in sdt.docx`, `BookAuthor-Book Author.docx` (Strict) |
+| Mail merge | `Document::mail_merge`, `merge_fields`, `merge`, `merge_all`, `ParagraphMut::add_merge_field` | `52449.docx`, `mailmerge.docx` |
+| SmartArt | `Presentation::slide_smart_art`, `Document::smart_art` (reading; editing would need PowerPoint's drawing cache rebuilt) | `SmartArt_OrgChart1.pptx`, `SmartArt.pptx`, `SmartArt.docx` |
+
+Not done, for lack of an Office-authored sample in either corpus: Flat
+OPC (Word and PowerPoint "XML Document" files) and font embedding
+(obfuscated fonts). Creating a glossary, editing SmartArt, and
+evaluating formulas that use external links are also left out.
+
 Found on the way: Office 2008 for Mac writes the first edition's
 `mc:PreserveAttributes`; the markup-compatibility processor now accepts
 `PreserveElements` and `PreserveAttributes` (checking their names), as
@@ -272,6 +290,8 @@ here instead and done in one pass later.
 
 - Guide page "Formulas": what `calculate` computes, the en-US `TEXT`
   conventions, the gate.
+- Guide pages for the other track A items (external links, pivot tables,
+  building blocks, citations, mail merge, SmartArt).
 - Guide pages for the phase 4 features (comment replies, threaded
   comments, text boxes, Office 2016 charts), with examples, and the note
   on placeholder fallbacks.
