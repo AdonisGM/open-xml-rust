@@ -56,7 +56,7 @@ runs in parallel and does not wait for track B.
 | 0 | Foundation | CI running `scripts/check.sh` with `OPENXML_REQUIRE_XMLLINT=1`; coverage floors with `cargo-llvm-cov`; documentation site skeleton | – | CI green; coverage never below the floors | S |
 | 1 | Markup compatibility | Process `Ignorable`, `ProcessContent`, `MustUnderstand`; select `Choice` / `Fallback` by the namespaces the library understands; when w14/x14/p14 content is written, add the prefixes to `mc:Ignorable` as Office does | 0 | ECMA-376 Part 3 examples; property tests for Choice/Fallback selection; corpus round trip still has zero differences | M |
 | 2 | Extension spike | Decide: XSD source and licence (MS-DOCX/XLSX/PPTX/ODRAWXML or the Open XML SDK repository, checked against MIT/Apache); how extensions attach to ECMA types (foreign attributes such as `w14:paraId`, `extLst/ext uri` dispatch, content inside `mc:Choice`); growing the `Ns` registry; several schema directories in the generator (today `openxml-codegen/src/main.rs` reads only `schemas/transitional`); a documentation source for extension types | 1 | One namespace (w14) through the whole pipeline | S |
-| 3 | Generated extensions | w14/w15/w16, wps/wpg/wpc, x14/x15/xr, p14/p15, a14/a16, c14–c16, cx (chartex), threaded comments | 2 | Raw fallbacks (`extra_children` / `Other`) for covered namespaces drop to ~0 on the fixtures; zero round-trip differences; xmllint validation with the Microsoft XSDs. Line coverage of the new generated code is reported, not gated (see above) | L |
+| 3 | Generated extensions | w14/w15/w16, wps/wpg/wpc, x14/x15/xr, p14/p15, a14/a16, c14–c16, cx (chartex), threaded comments | 2 | On an Office-authored corpus: every node in a covered extension namespace has a generated type (element definition or attribute descriptor) — count of nodes without one = 0; each converts to typed and back with zero semantic differences and with no content left raw inside it (`rt::census` = 0); zero corpus round-trip differences; extension elements validate with xmllint against the Microsoft XSDs (standalone; group members through a wrapper schema), extension-rooted parts against their XSD. Line coverage of the new generated code is reported, not gated (see above). *Gate revised after phase 2, see below* | L |
 | 4 | New Office features | Word: comment replies through `commentsExtended`, `wps` text boxes with a VML fallback. Excel: sparklines, slicers, threaded comments. Charts: waterfall, treemap, histogram, … PowerPoint: modern comments | 3 | Definition of Done plus an Office-authored fixture that uses each feature | L |
 | A | Parallel track (ECMA only) | Excel: pivot tables, external links, calcChain, a larger formula engine. Word: building blocks, citations, mail merge, font embedding. PowerPoint: SmartArt. Packaging: Flat OPC | 0 | Formulas: evaluator results compared with the cached `<v>` values of workbooks saved by Excel | M–L each |
 | 5 | Validator and security | Semantic constraints (duplicate ids, relationship ids pointing at the right parts, referenced styles and numbering exist); version-aware checks; digital signatures (verify first, then sign); encrypted packages (MS-OFFCRYPTO) | 0, and 3 for version-aware checks | Standard test vectors; files signed or encrypted by Office | L |
@@ -69,6 +69,74 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 |-------|-------|-----------|
 | 0 | Done | CI (`check.sh`, coverage floors, documentation site), Starlight site in `website/`, this roadmap |
 | 1 | Done | `openxml_xml::mce`: an MCE processor following Part 3 §9 (Ignorable, ProcessContent, MustUnderstand, AlternateContent, application-defined extension elements), `selected_branch`, `declare_ignorable`, `Config::ecma376`; `ElementDef::parse_processed`; `openxml compat`; the AlternateContent handling of the xlsx styles and pptx shapes/transitions follows §9.3; LibreOffice smoke test (`scripts/smoke-libreoffice.sh`, non-blocking CI job until its first green run). Tests: every example of Part 3 §7–§9 and Annex A, a differential test against a literal implementation of the three-step model on 4 000 generated documents, every fixture part processed as an ECMA-376 consumer (no mismatch, typed round trip) |
+| 2 | Done | Design and tooling for the Microsoft extensions, proven on `w14` and `a14` (below) |
+
+### Phase 2 findings (extension spike)
+
+**Source and licence.** The schemas are the "Appendix A: Full XML Schemas"
+of [MS-DOCX], [MS-XLSX], [MS-PPTX] and [MS-ODRAWXML]. The Open
+Specifications IP notice allows distributing them "with or without
+modification" in implementations; prefixes and Office versions come from the
+Open XML SDK's `namespaces.json` (MIT). `tools/ms_schemas.py fetch` vendors
+them into `schemas/microsoft/` with an index (URL, section, date, SHA-256)
+and a README listing every modification.
+
+**Attachment (design decision).** Extension content stays where the ECMA-376
+types keep unknown markup — `extra_attrs`, `extra_children`, `Other`
+variants, `xsd:any` content, `mc:AlternateContent` branches — and the
+generator adds typed access beside it:
+
+* elements: `ElementDef::from_raw` / `to_raw`; in extension namespaces the
+  elements of global model groups get definitions too (Office references
+  those groups from its own copies of the ECMA types, e.g. `w14:ligatures` in
+  `w:rPr`);
+* attributes: `AttrDef<T>` descriptors (`w14::attributes::PARA_ID`) for
+  global attributes and, in extension namespaces, the attributes of global
+  attribute groups; `NAMES` and `is_valid` per module;
+* `openxml_xml::rt::census` counts what typed readers still keep raw.
+
+The alternative — adding extension fields to the ECMA-376 structs — was
+rejected: it would change the ECMA types, the Strict ⊂ Transitional property
+and the lossless round trip. Consequence: the original phase 3 gate ("raw
+fallbacks drop to ~0") cannot be met by design, because extension content
+stays raw at the ECMA level; it is replaced by the measurable gate in the
+table above. Likewise whole documents carrying `w14:paraId` never validate
+against the ECMA-376 XSDs (`CT_P` has no `anyAttribute`), so extension
+elements are validated on their own.
+
+**Registry.** Extension namespaces are entries of the hand-written `Ns`
+table flagged `extension = true` (`Ns::is_extension`); a test checks them
+against `schemas/microsoft/index.json`. `mce::Config::ecma376` keeps its own
+explicit list, and xmllint part selection (`openxml validate`, the testkit)
+skips extension-rooted parts.
+
+**Proof on w14 + a14** (`w14` depends on `a14`): generated with no change to
+the ECMA modules' types; every `w14`/`a14` node of the fixtures (17 elements,
+37 attributes) has a generated type, converts back with zero differences and
+zero raw content, and validates with xmllint; a `w14:paraId` written on a new
+document and declared ignorable passes `openxml compat` / MCE processing as an
+ECMA-376 consumer. Doc comments cite the MS documents
+(`schemas/microsoft/spec-index.json`, `tools/ms_schemas.py docs`).
+
+**Phase 3 sizing.**
+
+| Item | Count |
+|------|-------|
+| Vendored schemas | 116 (MS-XLSX 46, MS-ODRAWXML 40, MS-PPTX 20, MS-DOCX 10) |
+| Named declarations | 3 259 |
+| Prefix sources | SDK 103, declared by the schema 7, assigned by us 4, overridden 2 |
+| References to types moved by the 5th edition, rewritten | 160 in 32 schemas |
+| Restrictions retargeted (facets on a 5th-edition union) | 1 (`a14:ST_SaturationAmount`) |
+| Schemas missing imports, repaired | 8 |
+| Schemas xmllint compiles | 112 / 116 |
+| Unresolved references | 7: the W3C InkML schema (used by `iact`) and the Word 2006 `wne` namespace (`txbxContent`, used by `wps`, hence `wpg`, `wpc`); neither is in the four documents |
+| Description pages to index | ≈3 000 at ≈1 page/s (w14 + a14: 145 pages in 141 s) |
+| Extension nodes in the committed fixtures | w14/a14 only, 54 in all: a larger Office-authored corpus is needed |
+
+Open points for phase 3: fetch InkML and `wne` (or keep `iact`/`wps` out),
+extend the fixture corpus (Apache POI test data), decide per namespace
+whether group members that share a name with different types (w14
+`conflictIns`) need context-aware definitions.
 
 ### Deferred documentation
 
@@ -81,6 +149,9 @@ here instead and done in one pass later.
   `examples/`.
 - Reference page for the command-line tool: `compat`.
 - Coverage page: phase 1 results.
+- Guide page "Microsoft extensions": `from_raw` / `to_raw`, `AttrDef`
+  descriptors, `declare_ignorable`, with an example (paragraph ids).
+- `schemas/microsoft` and the tooling in the contributor docs.
 
 ## Definition of Done
 

@@ -19,6 +19,37 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// The Microsoft Office extension namespaces compiled into `openxml-schema`,
+/// by prefix (each is `schemas/microsoft/<prefix>.xsd`). A namespace can
+/// only be listed together with every extension namespace its schema
+/// references; its `Ns` constant must exist in `openxml-xml`.
+pub const EXTENSIONS: &[&str] = &["a14", "w14"];
+
+/// The schemas `openxml-schema` is generated from: every ECMA-376
+/// Transitional schema and the [`EXTENSIONS`], relative to the repository
+/// root.
+pub fn load_inputs(root: &Path) -> Result<Vec<xsd::Schema>, String> {
+    let mut schemas = load_schemas(&root.join("schemas/transitional"))?;
+    let files: Vec<_> = EXTENSIONS
+        .iter()
+        .map(|p| root.join("schemas/microsoft").join(format!("{p}.xsd")))
+        .collect();
+    schemas.extend(load_files(&files)?);
+    Ok(schemas)
+}
+
+/// Parses the given `.xsd` files, in order.
+pub fn load_files(paths: &[std::path::PathBuf]) -> Result<Vec<xsd::Schema>, String> {
+    paths
+        .iter()
+        .map(|p| {
+            let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            xsd::parse_schema(name, &text).map_err(|e| format!("{name}: {e}"))
+        })
+        .collect()
+}
+
 /// Parses every `.xsd` file of a directory, sorted by file name.
 pub fn load_schemas(dir: &Path) -> Result<Vec<xsd::Schema>, String> {
     let mut paths: Vec<_> = std::fs::read_dir(dir)
@@ -37,9 +68,31 @@ pub fn load_schemas(dir: &Path) -> Result<Vec<xsd::Schema>, String> {
         .collect()
 }
 
-/// Runs the whole pipeline and returns the generated files (unformatted).
+/// Runs the whole pipeline on the schemas of a directory and returns the
+/// generated files (unformatted).
 pub fn generate(schema_dir: &Path, spec_index: Option<&Path>) -> Result<Vec<(String, String)>, String> {
-    let schemas = load_schemas(schema_dir)?;
+    generate_from(load_schemas(schema_dir)?, spec_index)
+}
+
+/// Runs the whole pipeline on parsed schemas with the documentation indexes
+/// of the repository (`schemas/spec-index.json` for ECMA-376 Part 1 and
+/// `schemas/microsoft/spec-index.json` for the extensions).
+pub fn generate_with_docs(root: &Path, schemas: Vec<xsd::Schema>) -> Result<Vec<(String, String)>, String> {
+    let spec = spec::SpecIndex::load_all(&[
+        &root.join("schemas/spec-index.json"),
+        &root.join("schemas/microsoft/spec-index.json"),
+    ])?;
+    let reg = registry::Registry::new(schemas);
+    let krate = lower::lower(&reg, &spec);
+    Ok(emit::emit_crate(&krate))
+}
+
+/// Runs the whole pipeline on parsed schemas and returns the generated files
+/// (unformatted).
+pub fn generate_from(
+    schemas: Vec<xsd::Schema>,
+    spec_index: Option<&Path>,
+) -> Result<Vec<(String, String)>, String> {
     let reg = registry::Registry::new(schemas);
     let spec = match spec_index {
         Some(p) => spec::SpecIndex::load(p)?,

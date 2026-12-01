@@ -295,7 +295,7 @@ fn validate(file: &str, schemas: Option<&String>) -> CliResult {
         let Ok((ns, _)) = openxml_xml::root_name(&text) else {
             continue;
         };
-        if !ns.is_known() || matches!(ns, Ns::CP | Ns::CT | Ns::PR) {
+        if !ns.is_known() || ns.is_extension() || matches!(ns, Ns::CP | Ns::CT | Ns::PR) {
             skipped += 1;
             continue;
         }

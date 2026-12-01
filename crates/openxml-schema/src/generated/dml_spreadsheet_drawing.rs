@@ -100,7 +100,7 @@ impl XmlRead for CT_AbsoluteAnchor {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -243,7 +243,7 @@ impl XmlRead for CT_AnchorClientData {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -314,7 +314,7 @@ impl XmlRead for CT_Connector {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -418,7 +418,7 @@ impl XmlRead for CT_ConnectorNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -503,7 +503,7 @@ impl XmlRead for CT_Drawing {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -516,7 +516,9 @@ impl XmlRead for CT_Drawing {
                     _ => match pos {
                         1 => this
                             .anchor
-                            .push(EG_Anchor::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_Anchor::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -591,7 +593,7 @@ impl XmlRead for CT_GraphicalObjectFrame {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -697,7 +699,7 @@ impl XmlRead for CT_GraphicalObjectFrameNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -786,7 +788,7 @@ impl XmlRead for CT_GroupShape {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -817,11 +819,9 @@ impl XmlRead for CT_GroupShape {
                         pos = 3;
                     }
                     _ => match pos {
-                        3 => this
-                            .choice
-                            .push(CT_GroupShape_Choice::Other(Box::new(RawElement::read(
-                                r, &child,
-                            )?))),
+                        3 => this.choice.push(CT_GroupShape_Choice::Other(Box::new(rt::other(
+                            RawElement::read(r, &child)?,
+                        )))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -893,7 +893,7 @@ impl XmlRead for CT_GroupShapeNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -985,7 +985,7 @@ impl XmlRead for CT_Marker {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1114,7 +1114,7 @@ impl XmlRead for CT_OneCellAnchor {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1265,7 +1265,7 @@ impl XmlRead for CT_Picture {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1386,7 +1386,7 @@ impl XmlRead for CT_PictureNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1480,7 +1480,7 @@ impl XmlRead for CT_Rel {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1572,7 +1572,7 @@ impl XmlRead for CT_Shape {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1693,7 +1693,7 @@ impl XmlRead for CT_ShapeNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1795,7 +1795,7 @@ impl XmlRead for CT_TwoCellAnchor {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1930,7 +1930,7 @@ impl CT_AbsoluteAnchor_Choice {
             (Ns::XDR, "cxnSp") => Self::CxnSp(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "pic") => Self::Pic(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "contentPart") => Self::ContentPart(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2000,7 +2000,7 @@ impl CT_GroupShape_Choice {
             (Ns::XDR, "graphicFrame") => Self::GraphicFrame(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "cxnSp") => Self::CxnSp(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "pic") => Self::Pic(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2070,7 +2070,7 @@ impl CT_OneCellAnchor_Choice {
             (Ns::XDR, "cxnSp") => Self::CxnSp(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "pic") => Self::Pic(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "contentPart") => Self::ContentPart(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2143,7 +2143,7 @@ impl CT_TwoCellAnchor_Choice {
             (Ns::XDR, "cxnSp") => Self::CxnSp(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "pic") => Self::Pic(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "contentPart") => Self::ContentPart(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2207,7 +2207,7 @@ impl EG_Anchor {
             (Ns::XDR, "twoCellAnchor") => Self::TwoCellAnchor(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "oneCellAnchor") => Self::OneCellAnchor(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XDR, "absoluteAnchor") => Self::AbsoluteAnchor(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 

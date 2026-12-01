@@ -238,6 +238,45 @@ fn emit_module(m: &Module) -> String {
         }
         o.line("}");
     }
+    if !m.attributes.is_empty() {
+        o.line("/// Attributes of this schema that the typed model keeps in `extra_attrs`;");
+        o.line("/// each descriptor reads and writes one with its schema type.");
+        o.line("pub mod attributes {");
+        o.line("    use super::*;");
+        for a in &m.attributes {
+            o.line("");
+            o.doc("    ", &a.doc);
+            let _ = writeln!(
+                o.buf,
+                "    pub const {}: AttrDef<{}> = AttrDef::new(Ns::{}, {});",
+                a.const_name,
+                o.value(&a.ty),
+                a.ns,
+                lit(&a.local)
+            );
+        }
+        o.line("");
+        o.line("    /// Local names of the descriptors of this module.");
+        let names: Vec<String> = m.attributes.iter().map(|a| lit(&a.local)).collect();
+        let _ = writeln!(o.buf, "    pub const NAMES: &[&str] = &[{}];", names.join(", "));
+        o.line("");
+        o.line("    /// Whether `value` is valid for the attribute `local` of this module");
+        o.line("    /// (`None` if this module has no such attribute).");
+        o.line("    pub fn is_valid(local: &str, value: &str) -> Option<bool> {");
+        o.line("        match local {");
+        for a in &m.attributes {
+            let _ = writeln!(
+                o.buf,
+                "            {} => Some(<{} as XmlValue>::parse_xml(value).is_some()),",
+                lit(&a.local),
+                o.value(&a.ty)
+            );
+        }
+        o.line("            _ => None,");
+        o.line("        }");
+        o.line("    }");
+        o.line("}");
+    }
     o.buf
 }
 
@@ -602,7 +641,7 @@ fn emit_read(o: &mut Out, c: &ComplexDef) {
         o.line("                _ => {}");
         o.line("            }");
     }
-    o.line("            this.extra_attrs.push(a.to_raw());");
+    o.line("            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());");
     o.line("        }");
     match &c.content {
         ContentDef::Simple(_) => {
@@ -737,7 +776,7 @@ fn emit_read_fields(o: &mut Out, fields: &[Field]) {
             } => (
                 format!("pos <= {} && {}", i + 1, any_test(ns)),
                 format!(
-                    "this.{}.push({}::Other(Box::new(RawElement::read(r, &child)?)));",
+                    "this.{}.push({}::Other(Box::new(rt::other(RawElement::read(r, &child)?))));",
                     f.name,
                     o.path(path)
                 ),
@@ -756,7 +795,7 @@ fn emit_read_fields(o: &mut Out, fields: &[Field]) {
             } => {
                 let _ = write!(
                     arms,
-                    "{} => this.{}.push({}::Other(Box::new(RawElement::read(r, &child)?))), ",
+                    "{} => this.{}.push({}::Other(Box::new(rt::other(RawElement::read(r, &child)?)))), ",
                     i + 1,
                     f.name,
                     o.path(path)
@@ -911,14 +950,14 @@ fn emit_enum(o: &mut Out, e: &ChoiceEnum) {
         let expr = match &v.elem.ty {
             ElemType::Complex(_) => format!("Self::{}(Box::new(XmlRead::read_xml(r, tag)?))", v.name),
             ElemType::Simple(_) => format!(
-                "match rt::read_simple(r, tag)? {{ Ok(v) => Self::{}(v), Err(raw) => Self::Other(Box::new(raw)) }}",
+                "match rt::read_simple(r, tag)? {{ Ok(v) => Self::{}(v), Err(raw) => Self::Other(Box::new(rt::other(raw))) }}",
                 v.name
             ),
             ElemType::Raw => format!("Self::{}(Box::new(RawElement::read(r, tag)?))", v.name),
         };
         let _ = writeln!(o.buf, "            {pat} => {expr},");
     }
-    o.line("            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),");
+    o.line("            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),");
     o.line("        })");
     o.line("    }");
     o.line("");

@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use crate::error::{Error, Result};
 use crate::ns::Ns;
-use crate::raw::{ExtraChild, RawElement, RawNode};
+use crate::raw::{ExtraChild, RawAttribute, RawElement, RawName, RawNode};
 use crate::reader::{StartTag, XmlReader, decode_xml_bytes};
 use crate::value::XmlValue;
 use crate::writer::XmlWriter;
@@ -138,6 +138,118 @@ impl<T: XmlRead> ElementDef<T> {
     }
 }
 
+impl<T: XmlRead> ElementDef<T> {
+    /// Interprets a raw element as this element: extension content kept as
+    /// raw XML (`extra_children`, an `Other` variant, `xsd:any` content or
+    /// the branch of an `mc:AlternateContent`) becomes a typed value.
+    /// Fails if the element has another name or does not parse.
+    pub fn from_raw(&self, raw: &RawElement) -> Result<T> {
+        if !raw.name.is(self.ns, self.local) {
+            return Err(Error::UnexpectedRoot {
+                expected: format!("{{{}}}{}", self.ns.uri(), self.local),
+                found: format!("{{{}}}{}", raw.name.uri(), raw.name.local),
+            });
+        }
+        raw.to_typed()
+    }
+}
+
+impl<T: XmlWrite> ElementDef<T> {
+    /// Writes a value as a raw element with this element's name, ready to be
+    /// stored where raw content is kept (see [`ElementDef::from_raw`]).
+    pub fn to_raw(&self, value: &T) -> RawElement {
+        RawElement::from_typed(value, self.ns, self.local)
+    }
+}
+
+/// A global attribute that the typed model keeps as raw XML: extension
+/// attributes such as `w14:paraId` are not part of the ECMA-376 types they
+/// appear on, so they live in the `extra_attrs` of those types. A
+/// descriptor reads and writes them with their schema type.
+pub struct AttrDef<T> {
+    ns: Ns,
+    local: &'static str,
+    _type: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for AttrDef<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for AttrDef<T> {}
+
+impl<T> std::fmt::Debug for AttrDef<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "AttrDef({{{}}}{})", self.ns.uri(), self.local)
+    }
+}
+
+impl<T> AttrDef<T> {
+    /// Creates a descriptor (used by generated code).
+    pub const fn new(ns: Ns, local: &'static str) -> Self {
+        AttrDef {
+            ns,
+            local,
+            _type: PhantomData,
+        }
+    }
+
+    /// Namespace of the attribute.
+    pub fn ns(&self) -> Ns {
+        self.ns
+    }
+
+    /// Local name of the attribute.
+    pub fn local(&self) -> &'static str {
+        self.local
+    }
+
+    fn matches(&self, a: &RawAttribute) -> bool {
+        a.name.is(self.ns, self.local)
+    }
+
+    /// The raw value, if the attribute is present.
+    pub fn raw<'a>(&self, attrs: &'a [RawAttribute]) -> Option<&'a str> {
+        attrs.iter().find(|a| self.matches(a)).map(|a| a.value.as_str())
+    }
+
+    /// Removes the attribute; returns whether it was present.
+    pub fn remove(&self, attrs: &mut Vec<RawAttribute>) -> bool {
+        let before = attrs.len();
+        attrs.retain(|a| !self.matches(a));
+        attrs.len() != before
+    }
+}
+
+impl<T: XmlValue> AttrDef<T> {
+    /// The typed value: `None` if the attribute is absent, an error if its
+    /// value is not valid for the schema type.
+    pub fn get(&self, attrs: &[RawAttribute]) -> Option<Result<T>> {
+        let value = self.raw(attrs)?;
+        Some(T::parse_xml(value).ok_or_else(|| Error::InvalidValue {
+            name: format!("{}:{}", self.ns.prefix(), self.local),
+            value: value.to_owned(),
+        }))
+    }
+
+    /// Sets the attribute, replacing a previous value. The writer declares
+    /// the namespace when the element is written; declaring an extension
+    /// namespace ignorable on the part's root is the caller's job (see
+    /// [`crate::mce::declare_ignorable`]).
+    pub fn set(&self, attrs: &mut Vec<RawAttribute>, value: &T) {
+        let text = value.to_xml_string();
+        match attrs.iter_mut().find(|a| self.matches(a)) {
+            Some(a) => a.value = text,
+            None => attrs.push(RawAttribute {
+                name: RawName::new(self.ns, self.local),
+                value: text,
+            }),
+        }
+    }
+}
+
 impl<T: crate::Validate> ElementDef<T> {
     /// Checks required attributes and elements of a document rooted at this element.
     pub fn validate(&self, value: &T) -> Vec<crate::Issue> {
@@ -267,6 +379,7 @@ pub mod rt {
     /// Stores an unknown child element before field `anchor`.
     #[inline]
     pub fn push_extra(extras: &mut Vec<ExtraChild>, anchor: u16, element: RawElement) {
+        note_element(&element);
         extras.push(ExtraChild {
             anchor,
             index: 0,
@@ -277,10 +390,96 @@ pub mod rt {
     /// Stores an unknown child element before item `index` of repeated field `anchor`.
     #[inline]
     pub fn push_extra_at(extras: &mut Vec<ExtraChild>, anchor: u16, index: usize, element: RawElement) {
+        note_element(&element);
         extras.push(ExtraChild {
             anchor,
             index: index as u32,
             element,
+        });
+    }
+
+    /// Stores an attribute the type does not declare (or whose value is not
+    /// valid for its declared type).
+    #[inline]
+    pub fn push_extra_attr(attrs: &mut Vec<RawAttribute>, attr: RawAttribute) {
+        note_attribute(&attr);
+        attrs.push(attr);
+    }
+
+    /// An element kept as the `Other` variant of a choice.
+    #[inline]
+    pub fn other(element: RawElement) -> RawElement {
+        note_element(&element);
+        element
+    }
+
+    std::thread_local! {
+        static CENSUS: std::cell::RefCell<Option<Census>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// Content that typed readers kept as raw XML because the schema types
+    /// do not describe it: unknown child elements (including the `Other`
+    /// variants of choices and elements whose value did not parse) and
+    /// unknown attributes. Namespace declarations, `xml:` attributes and
+    /// markup-compatibility attributes are not counted. Content of
+    /// wildcard (`xsd:any`) and mixed-content fields is raw by design and is
+    /// not counted either.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    pub struct Census {
+        /// Raw elements, by `{namespace}local` name.
+        pub elements: std::collections::BTreeMap<String, usize>,
+        /// Raw attributes, by `{namespace}local` name.
+        pub attributes: std::collections::BTreeMap<String, usize>,
+    }
+
+    impl Census {
+        /// Total number of raw elements and attributes.
+        pub fn total(&self) -> usize {
+            self.elements.values().sum::<usize>() + self.attributes.values().sum::<usize>()
+        }
+
+        /// Adds the counts of another census.
+        pub fn merge(&mut self, other: &Census) {
+            for (k, v) in &other.elements {
+                *self.elements.entry(k.clone()).or_default() += v;
+            }
+            for (k, v) in &other.attributes {
+                *self.attributes.entry(k.clone()).or_default() += v;
+            }
+        }
+    }
+
+    /// Runs `f` and counts the content typed readers keep as raw XML while
+    /// it runs (on this thread). Nested calls count into the innermost.
+    pub fn census<R>(f: impl FnOnce() -> R) -> (R, Census) {
+        let outer = CENSUS.with(|c| c.borrow_mut().replace(Census::default()));
+        let result = f();
+        let census = CENSUS
+            .with(|c| std::mem::replace(&mut *c.borrow_mut(), outer))
+            .unwrap_or_default();
+        (result, census)
+    }
+
+    fn clark(name: &RawName) -> String {
+        format!("{{{}}}{}", name.uri(), name.local)
+    }
+
+    fn note_element(e: &RawElement) {
+        CENSUS.with(|c| {
+            if let Some(census) = c.borrow_mut().as_mut() {
+                *census.elements.entry(clark(&e.name)).or_default() += 1;
+            }
+        });
+    }
+
+    fn note_attribute(a: &RawAttribute) {
+        if matches!(a.name.ns, Ns::XMLNS | Ns::XML | Ns::MC) {
+            return;
+        }
+        CENSUS.with(|c| {
+            if let Some(census) = c.borrow_mut().as_mut() {
+                *census.attributes.entry(clark(&a.name)).or_default() += 1;
+            }
         });
     }
 }
@@ -309,7 +508,7 @@ mod tests {
                     this.id = Some(v);
                     continue;
                 }
-                this.extra_attrs.push(a.to_raw());
+                rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
             }
             if !tag.is_empty() {
                 let mut cur = None::<u16>;
@@ -453,5 +652,75 @@ mod tests {
         assert_eq!(typed.id, Some(9));
         let back = RawElement::from_typed(&typed, Ns::NONE, "item");
         assert_eq!(back.attr(Ns::NONE, "id"), Some("9"));
+    }
+
+    #[test]
+    fn element_def_converts_raw_elements() {
+        let def: ElementDef<Item> = ElementDef::new(Ns::NONE, "item", &[]);
+        let raw = RawElement::parse(r#"<item id="4"><name>n</name></item>"#).unwrap();
+        let item = def.from_raw(&raw).unwrap();
+        assert_eq!((item.id, item.name.as_deref()), (Some(4), Some("n")));
+        let back = def.to_raw(&item);
+        assert!(crate::compare::semantic_diff(&raw, &back).is_empty());
+        let other = RawElement::parse(r#"<other id="4"/>"#).unwrap();
+        assert!(matches!(def.from_raw(&other), Err(Error::UnexpectedRoot { .. })));
+    }
+
+    #[test]
+    fn attr_def_reads_and_writes_typed_values() {
+        const COUNT: AttrDef<u32> = AttrDef::new(Ns::W, "count");
+        assert_eq!((COUNT.ns(), COUNT.local()), (Ns::W, "count"));
+        let mut attrs = vec![RawAttribute::new(Ns::NONE, "count", "1")];
+        assert!(COUNT.get(&attrs).is_none(), "another namespace");
+        COUNT.set(&mut attrs, &7);
+        assert_eq!(COUNT.raw(&attrs), Some("7"));
+        assert_eq!(COUNT.get(&attrs).unwrap().unwrap(), 7);
+        COUNT.set(&mut attrs, &8);
+        assert_eq!(attrs.len(), 2, "replaced, not added");
+        attrs.iter_mut().find(|a| a.name.ns == Ns::W).unwrap().value = "x".into();
+        assert_eq!(
+            COUNT.get(&attrs).unwrap(),
+            Err(Error::InvalidValue {
+                name: "w:count".into(),
+                value: "x".into()
+            })
+        );
+        assert!(COUNT.remove(&mut attrs));
+        assert!(!COUNT.remove(&mut attrs));
+        assert_eq!(attrs.len(), 1);
+        let copy = COUNT;
+        #[allow(clippy::clone_on_copy)]
+        let clone = copy.clone();
+        assert_eq!(format!("{clone:?}"), format!("AttrDef({{{}}}count)", Ns::W.uri()));
+    }
+
+    #[test]
+    fn census_counts_raw_content_while_it_runs() {
+        let xml = r#"<item xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x"
+            xml:space="preserve" id="1" other="2" xmlns:z="urn:z" z:a="3"><name>n</name><z:x/><extra/></item>"#;
+        // Outside a census nothing is recorded.
+        let _: Item = read_document(xml).unwrap();
+        let (item, census) = rt::census(|| read_document::<Item>(xml).unwrap());
+        assert_eq!(item.id, Some(1));
+        // Namespace declarations, xml: and mc: attributes are not counted.
+        let attrs: Vec<_> = census.attributes.keys().cloned().collect();
+        assert_eq!(attrs, ["{urn:z}a", "{}other"]);
+        let elements: Vec<_> = census.elements.keys().cloned().collect();
+        assert_eq!(elements, ["{urn:z}x", "{}extra"]);
+        assert_eq!(census.total(), 4);
+        // Nested censuses count into the innermost one only.
+        let ((_, inner), outer) = rt::census(|| {
+            let _ = rt::other(RawElement::new(Ns::NONE, "a"));
+            rt::census(|| rt::other(RawElement::new(Ns::NONE, "b")))
+        });
+        assert_eq!(inner.elements.keys().collect::<Vec<_>>(), ["{}b"]);
+        assert_eq!(outer.elements.keys().collect::<Vec<_>>(), ["{}a"]);
+        let mut sum = inner.clone();
+        sum.merge(&outer);
+        sum.merge(&census);
+        assert_eq!(sum.total(), 6);
+        let mut attrs = Vec::new();
+        rt::push_extra_attr(&mut attrs, RawAttribute::new(Ns::NONE, "q", "1"));
+        assert_eq!(attrs.len(), 1);
     }
 }

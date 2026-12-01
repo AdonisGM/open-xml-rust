@@ -5,12 +5,13 @@ use std::path::PathBuf;
 #[test]
 fn generated_sources_are_up_to_date() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let files = openxml_codegen::generate(
-        &root.join("schemas/transitional"),
-        Some(&root.join("schemas/spec-index.json")),
-    )
-    .unwrap();
-    assert_eq!(files.len(), 27, "one module per schema file plus mod.rs");
+    let schemas = openxml_codegen::load_inputs(&root).unwrap();
+    let files = openxml_codegen::generate_with_docs(&root, schemas).unwrap();
+    assert_eq!(
+        files.len(),
+        27 + openxml_codegen::EXTENSIONS.len(),
+        "one module per schema file plus mod.rs"
+    );
     let out_dir = root.join("crates/openxml-schema/src/generated");
     let mut stale = Vec::new();
     for (name, source) in &files {

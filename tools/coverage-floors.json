@@ -6,7 +6,7 @@
   "crates/openxml-docx": 88.5,
   "crates/openxml-opc": 96.6,
   "crates/openxml-pptx": 94.2,
-  "crates/openxml-testkit": 87.5,
+  "crates/openxml-testkit": 87.8,
   "crates/openxml-xlsx": 92.2,
-  "crates/openxml-xml": 96.9
+  "crates/openxml-xml": 97.0
 }

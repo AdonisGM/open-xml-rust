@@ -49,6 +49,12 @@ pub fn module_name(file: &str) -> String {
     }
 }
 
+/// `ECMA-376 Part 1 §x` or `[MS-DOCX] §x`, for the first line of a type's
+/// documentation.
+fn source_cite(e: &Entry) -> String {
+    format!("{} §{}", e.source, e.section)
+}
+
 /// The `Ns` identifier of a namespace URI.
 pub fn ns_ident(uri: &str) -> String {
     if uri.is_empty() {
@@ -329,11 +335,7 @@ impl<'a> Lowerer<'a> {
         let mut doc = Vec::new();
         match entry {
             Some(e) => {
-                doc.push(format!(
-                    "{} (ECMA-376 Part 1 §{}).",
-                    doc_text(&e.title),
-                    e.section
-                ));
+                doc.push(format!("{} ({}).", doc_text(&e.title), source_cite(e)));
                 if !e.description.is_empty() {
                     doc.push(String::new());
                     doc.push(doc_text(&e.description));
@@ -851,7 +853,7 @@ impl<'a> Lowerer<'a> {
         };
         let entry = spec_prefix(&elem.ns).and_then(|p| self.spec.element(p, &elem.local, type_name));
         match entry {
-            Some(e) => format!("`{qualified}` — {} (§{}).", doc_text(&e.title), e.section),
+            Some(e) => format!("`{qualified}` — {} ({}).", doc_text(&e.title), e.cite()),
             None => format!("`{qualified}` element."),
         }
     }
@@ -961,11 +963,7 @@ impl<'a> Lowerer<'a> {
 
         let mut doc = Vec::new();
         if let Some(first) = users.first() {
-            doc.push(format!(
-                "{} (ECMA-376 Part 1 §{}).",
-                doc_text(&first.title),
-                first.section
-            ));
+            doc.push(format!("{} ({}).", doc_text(&first.title), source_cite(first)));
             if !first.description.is_empty() {
                 doc.push(String::new());
                 doc.push(doc_text(&first.description));
@@ -976,10 +974,10 @@ impl<'a> Lowerer<'a> {
             let prefix = ns_by_ident(&module_ns).prefix();
             for u in &users {
                 doc.push(format!(
-                    "* `{prefix}:{}` — {} (§{})",
+                    "* `{prefix}:{}` — {} ({})",
                     u.name,
                     doc_text(&u.title),
-                    u.section
+                    u.cite()
                 ));
             }
         } else {
@@ -994,7 +992,38 @@ impl<'a> Lowerer<'a> {
     }
 
     fn lower_globals(&mut self, si: usize) {
-        let elements = self.reg.schemas[si].elements.clone();
+        let mut elements = self.reg.schemas[si].elements.clone();
+        // In extension namespaces, the elements of global model groups too:
+        // Office references those groups from its own copies of the
+        // ECMA-376 types (e.g. `w14:EG_RPrOpenType` in `w:rPr`), so in
+        // documents they appear inside ECMA-376 elements.
+        if Ns::from_uri(self.target_ns(si)).is_some_and(Ns::is_extension) {
+            fn walk(p: &Particle, out: &mut Vec<xsd::Element>) {
+                match p {
+                    Particle::Element {
+                        decl: ElementRef::Local(e),
+                        ..
+                    } => out.push((**e).clone()),
+                    Particle::Sequence { items, .. } | Particle::Choice { items, .. } => {
+                        items.iter().for_each(|i| walk(i, out))
+                    }
+                    _ => {}
+                }
+            }
+            let mut members = Vec::new();
+            for g in &self.reg.schemas[si].groups {
+                if let Some(p) = &g.particle {
+                    walk(p, &mut members);
+                }
+            }
+            // A name used by several groups with different types (w14
+            // `conflictIns` in run and in paragraph context) keeps the first.
+            for m in members {
+                if m.qualified && !elements.iter().any(|e| e.name == m.name) {
+                    elements.push(m);
+                }
+            }
+        }
         let mut taken = Vec::new();
         for e in &elements {
             let ElemType::Complex(ty) = self.elem_type(si, e, &format!("CT_{}", camel(&e.name))) else {
@@ -1014,6 +1043,65 @@ impl<'a> Lowerer<'a> {
                 namespaces: Vec::new(),
                 doc,
             });
+        }
+    }
+
+    /// Descriptors for the global attributes of a schema and, in extension
+    /// namespaces, for the qualified attributes of its attribute groups
+    /// (Office references those groups from its own copies of the ECMA-376
+    /// types, so in documents they appear on ECMA-376 elements).
+    fn lower_attributes(&mut self, si: usize) {
+        let schema = self.reg.schemas[si].clone();
+        let ns = self.modules[si].ns.clone();
+        let extension = Ns::from_uri(self.target_ns(si)).is_some_and(Ns::is_extension);
+        let mut taken = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        let mut push = |this: &mut Self, local: &str, ty: ValueType, origin: String| {
+            if seen.iter().any(|s| s == local) {
+                return;
+            }
+            seen.push(local.to_owned());
+            let const_name = unique(screaming(local), &mut taken, false);
+            let prefix = ns_by_ident(&ns).prefix();
+            let mut doc = vec![format!("`{prefix}:{local}` attribute ({origin}).")];
+            if let Some(e) = spec_prefix(&ns).and_then(|p| this.spec.attribute(p, local)) {
+                doc = vec![format!(
+                    "`{prefix}:{local}` — {} ({}).",
+                    doc_text(&e.title),
+                    e.cite()
+                )];
+            }
+            this.modules[si].attributes.push(GlobalAttribute {
+                const_name,
+                ns: ns.clone(),
+                local: local.to_owned(),
+                ty,
+                doc,
+            });
+        };
+        for a in &schema.attributes {
+            let ty = self.attr_type(
+                si,
+                a,
+                &format!("gattr:{}", a.name),
+                &format!("ST_{}Attribute", camel(&a.name)),
+            );
+            push(self, &a.name, ty, "global attribute".into());
+        }
+        if extension {
+            for g in &schema.attribute_groups {
+                for item in &g.items {
+                    if let AttrItem::Local(a) = item
+                        && a.qualified
+                        && !a.prohibited
+                    {
+                        let key = format!("attr:{}:{}", g.name, a.name);
+                        let wanted = format!("{}_{}", g.name, camel(&a.name));
+                        let ty = self.attr_type(si, a, &key, &wanted);
+                        push(self, &a.name, ty, format!("attribute group `{}`", g.name));
+                    }
+                }
+            }
         }
     }
 
@@ -1111,6 +1199,7 @@ pub fn lower(reg: &Registry, spec: &SpecIndex) -> Crate {
     }
     for si in 0..reg.schemas.len() {
         l.lower_globals(si);
+        l.lower_attributes(si);
     }
     while let Some((si, name, ct)) = l.pending.pop() {
         l.lower_complex(si, &name, &ct);

@@ -2,6 +2,8 @@
 //!
 //! * [`validate_xml`] checks a part against the ECMA-376 Transitional XML
 //!   Schemas with `xmllint` (libxml2), using `schemas/validation/transitional-all.xsd`;
+//! * [`validate_xml_with`] checks a document against other schema files
+//!   (the Microsoft extension schemas);
 //! * [`validate_package`] validates every XML part of a package;
 //! * [`office_files`] lists the Office documents of a directory tree.
 //!
@@ -45,6 +47,53 @@ pub enum Validation {
 ///
 /// Returns `Err` with the validator's messages when the document is invalid.
 pub fn validate_xml(xml: &str) -> Result<Validation, String> {
+    run_xmllint(
+        &workspace_root().join("schemas/validation/transitional-all.xsd"),
+        xml,
+    )
+}
+
+/// Validates an XML document against the given schema files (for example
+/// Microsoft extension schemas under `schemas/microsoft`, which import the
+/// ECMA-376 schemas they build on). The XML namespace schema is imported
+/// first, as the ECMA-376 schemas need it.
+pub fn validate_xml_with(xml: &str, schemas: &[PathBuf]) -> Result<Validation, String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let url = |p: &Path| -> Result<String, String> {
+        let abs = p.canonicalize().map_err(|e| format!("{}: {e}", p.display()))?;
+        Ok(format!("file://{}", abs.display()))
+    };
+    let mut driver = String::from(r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">"#);
+    driver.push_str(&format!(
+        r#"<xsd:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="{}"/>"#,
+        url(&workspace_root().join("schemas/validation/xml.xsd"))?
+    ));
+    for schema in schemas {
+        let text = std::fs::read_to_string(schema).map_err(|e| format!("{}: {e}", schema.display()))?;
+        let tns = text
+            .split("targetNamespace=\"")
+            .nth(1)
+            .and_then(|t| t.split('"').next())
+            .ok_or_else(|| format!("{}: no targetNamespace", schema.display()))?;
+        driver.push_str(&format!(
+            r#"<xsd:import namespace="{tns}" schemaLocation="{}"/>"#,
+            url(schema)?
+        ));
+    }
+    driver.push_str("</xsd:schema>");
+    let path = std::env::temp_dir().join(format!(
+        "openxml-driver-{}-{}.xsd",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::write(&path, driver).map_err(|e| e.to_string())?;
+    let result = run_xmllint(&path, xml);
+    let _ = std::fs::remove_file(&path);
+    result
+}
+
+fn run_xmllint(schema: &Path, xml: &str) -> Result<Validation, String> {
     if !xmllint_available() {
         if std::env::var("OPENXML_REQUIRE_XMLLINT").is_ok_and(|v| v == "1") {
             return Err("xmllint is required but not installed".into());
@@ -52,12 +101,11 @@ pub fn validate_xml(xml: &str) -> Result<Validation, String> {
         eprintln!("note: xmllint not found, schema validation skipped");
         return Ok(Validation::Skipped);
     }
-    let schema = workspace_root().join("schemas/validation/transitional-all.xsd");
     let mut child = Command::new("xmllint")
         .arg("--noout")
         .arg("--nonet")
         .arg("--schema")
-        .arg(&schema)
+        .arg(schema)
         .arg("-")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -87,8 +135,10 @@ pub fn validate_package(pkg: &Package) -> Vec<(String, String)> {
         let Ok((ns, _)) = openxml_xml::root_name(&text) else {
             continue;
         };
-        // Only parts whose root belongs to an ECMA-376 schema namespace.
+        // Only parts whose root belongs to an ECMA-376 schema namespace
+        // (extension-rooted parts such as people.xml need the Microsoft schemas).
         if !ns.is_known()
+            || ns.is_extension()
             || matches!(
                 ns,
                 openxml_xml::Ns::CP | openxml_xml::Ns::CT | openxml_xml::Ns::PR

@@ -26,13 +26,15 @@ struct NsInfo {
     uri: &'static str,
     strict_uri: Option<&'static str>,
     default_on_root: bool,
+    extension: bool,
 }
 
 macro_rules! namespaces {
     ($(
         $(#[$meta:meta])*
         $id:ident = $idx:literal, $prefix:literal, $uri:literal
-            $(, strict = $strict:literal)? $(, default_on_root = $dor:literal)?;
+            $(, strict = $strict:literal)? $(, default_on_root = $dor:literal)?
+            $(, extension = $ext:literal)?;
     )*) => {
         impl Ns {
             $( $(#[$meta])* pub const $id: Ns = Ns($idx); )*
@@ -45,6 +47,7 @@ macro_rules! namespaces {
                 uri: $uri,
                 strict_uri: namespaces!(@opt $($strict)?),
                 default_on_root: namespaces!(@bool $($dor)?),
+                extension: namespaces!(@bool $($ext)?),
             }, )*
         ];
 
@@ -167,6 +170,15 @@ namespaces! {
     DCMITYPE = 36, "dcmitype", "http://purl.org/dc/dcmitype/";
     /// XML Schema instance (`xsi:`).
     XSI = 37, "xsi", "http://www.w3.org/2001/XMLSchema-instance";
+
+    // Microsoft Office extensions ([MS-DOCX], [MS-XLSX], [MS-PPTX],
+    // [MS-ODRAWXML]); schemas in schemas/microsoft. Prefixes follow
+    // schemas/microsoft/index.json.
+
+    /// Word 2010 WordprocessingML extensions (`w14:`), [MS-DOCX] §2.6.
+    W14 = 38, "w14", "http://schemas.microsoft.com/office/word/2010/wordml", extension = true;
+    /// Office 2010 DrawingML extensions (`a14:`), [MS-ODRAWXML] §2.3.
+    A14 = 39, "a14", "http://schemas.microsoft.com/office/drawing/2010/main", extension = true;
 }
 
 impl Ns {
@@ -218,6 +230,12 @@ impl Ns {
     /// Whether this is a real namespace from the registry.
     pub fn is_known(self) -> bool {
         self != Ns::NONE && self != Ns::OTHER
+    }
+
+    /// Whether this is a Microsoft Office extension namespace (not part of
+    /// ECMA-376).
+    pub fn is_extension(self) -> bool {
+        self.is_known() && self.info().extension
     }
 
     /// The numeric index of this identifier (stable within a build).
@@ -304,6 +322,33 @@ mod tests {
         assert!(!Ns::OTHER.is_known());
         assert!(Ns::MC.is_known());
         assert_eq!(Ns::OTHER.uri(), "");
+    }
+
+    #[test]
+    fn extension_namespaces_match_the_vendored_schemas() {
+        // Every extension namespace of the registry is one of the vendored
+        // Microsoft schemas, with the same prefix.
+        let index = concat!(env!("CARGO_MANIFEST_DIR"), "/../../schemas/microsoft/index.json");
+        let text = std::fs::read_to_string(index).expect("schemas/microsoft/index.json");
+        let mut extensions = 0;
+        for ns in Ns::all().filter(|n| n.is_extension()) {
+            extensions += 1;
+            let needle = format!("\"namespace\": \"{}\"", ns.uri());
+            let at = text
+                .find(&needle)
+                .unwrap_or_else(|| panic!("{ns:?} not in the index"));
+            let entry = &text[text[..at].rfind('{').unwrap()..at + text[at..].find('}').unwrap()];
+            assert!(
+                entry.contains(&format!("\"prefix\": \"{}\"", ns.prefix())),
+                "{ns:?}: {entry}"
+            );
+            assert!(ns.strict_uri().is_none());
+        }
+        assert!(extensions >= 2);
+        assert!(Ns::W14.is_extension() && Ns::A14.is_extension());
+        for ns in [Ns::W, Ns::A, Ns::MC, Ns::XML, Ns::NONE, Ns::OTHER] {
+            assert!(!ns.is_extension(), "{ns:?}");
+        }
     }
 
     #[test]

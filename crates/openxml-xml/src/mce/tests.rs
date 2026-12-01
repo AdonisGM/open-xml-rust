@@ -992,9 +992,12 @@ fn ecma376_configuration_is_explicit() {
         let listed = ECMA376.contains(&ns);
         let machinery = ns == Ns::MC || ns == Ns::XMLNS;
         assert!(
-            listed || machinery,
-            "{ns:?} is neither ECMA-376 nor MC machinery: decide explicitly"
+            listed || machinery || ns.is_extension(),
+            "{ns:?} is neither ECMA-376, an extension nor MC machinery: decide explicitly"
         );
+        assert!(!(listed && ns.is_extension()), "{ns:?}");
+        // Extension namespaces in the registry are never understood by an
+        // ECMA-376 consumer.
         assert_eq!(cfg.understands(ns.uri()), listed, "{ns:?}");
     }
     for uri in [

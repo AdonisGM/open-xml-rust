@@ -463,7 +463,7 @@ impl XmlRead for CT_Anchor {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -728,7 +728,7 @@ impl XmlRead for CT_EffectExtent {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -799,7 +799,7 @@ impl XmlRead for CT_GraphicFrame {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -976,7 +976,7 @@ impl XmlRead for CT_Inline {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1125,7 +1125,7 @@ impl XmlRead for CT_LinkedTextboxInformation {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1210,7 +1210,7 @@ impl XmlRead for CT_PosH {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1293,7 +1293,7 @@ impl XmlRead for CT_PosV {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1378,7 +1378,7 @@ impl XmlRead for CT_TextboxInfo {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1456,7 +1456,7 @@ impl XmlRead for CT_TxbxContent {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1499,9 +1499,9 @@ impl XmlRead for CT_TxbxContent {
                     _ => match pos {
                         1 => this
                             .block_level_elts
-                            .push(crate::wml::EG_BlockLevelElts::Other(Box::new(RawElement::read(
-                                r, &child,
-                            )?))),
+                            .push(crate::wml::EG_BlockLevelElts::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -1553,7 +1553,7 @@ impl XmlRead for CT_WordprocessingCanvas {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1593,9 +1593,11 @@ impl XmlRead for CT_WordprocessingCanvas {
                         pos = 4;
                     }
                     _ => match pos {
-                        3 => this.choice.push(CT_WordprocessingCanvas_Choice::Other(Box::new(
-                            RawElement::read(r, &child)?,
-                        ))),
+                        3 => this
+                            .choice
+                            .push(CT_WordprocessingCanvas_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -1691,7 +1693,7 @@ impl XmlRead for CT_WordprocessingContentPart {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1788,7 +1790,7 @@ impl XmlRead for CT_WordprocessingContentPartNonVisual {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1871,7 +1873,7 @@ impl XmlRead for CT_WordprocessingGroup {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1919,9 +1921,11 @@ impl XmlRead for CT_WordprocessingGroup {
                         pos = 5;
                     }
                     _ => match pos {
-                        4 => this.choice.push(CT_WordprocessingGroup_Choice::Other(Box::new(
-                            RawElement::read(r, &child)?,
-                        ))),
+                        4 => this
+                            .choice
+                            .push(CT_WordprocessingGroup_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -2022,7 +2026,7 @@ impl XmlRead for CT_WordprocessingShape {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2183,7 +2187,7 @@ impl XmlRead for CT_WrapNone {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2242,7 +2246,7 @@ impl XmlRead for CT_WrapPath {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2375,7 +2379,7 @@ impl XmlRead for CT_WrapSquare {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2476,7 +2480,7 @@ impl XmlRead for CT_WrapThrough {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2577,7 +2581,7 @@ impl XmlRead for CT_WrapTight {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2670,7 +2674,7 @@ impl XmlRead for CT_WrapTopBottom {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2743,7 +2747,7 @@ impl CT_Anchor_Choice {
             (Ns::WP, "wrapTight") => Self::WrapTight(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "wrapThrough") => Self::WrapThrough(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "wrapTopAndBottom") => Self::WrapTopAndBottom(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2801,13 +2805,13 @@ impl CT_PosH_Choice {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::WP, "align") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Align(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::WP, "posOffset") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::PosOffset(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2854,13 +2858,13 @@ impl CT_PosV_Choice {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::WP, "align") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Align(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::WP, "posOffset") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::PosOffset(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2916,7 +2920,7 @@ impl CT_WordprocessingCanvas_Choice {
             (Ns::WP, "contentPart") => Self::ContentPart(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "wgp") => Self::Wgp(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "graphicFrame") => Self::GraphicFrame(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -2983,7 +2987,7 @@ impl CT_WordprocessingGroup_Choice {
             (Ns::WP, "graphicFrame") => Self::GraphicFrame(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::PIC, "pic") => Self::Pic(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "contentPart") => Self::ContentPart(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -3041,7 +3045,7 @@ impl CT_WordprocessingShape_Choice {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::WP, "cNvSpPr") => Self::CNvSpPr(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "cNvCnPr") => Self::CNvCnPr(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -3090,7 +3094,7 @@ impl CT_WordprocessingShape_Choice2 {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::WP, "txbx") => Self::Txbx(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::WP, "linkedTxbx") => Self::LinkedTxbx(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 

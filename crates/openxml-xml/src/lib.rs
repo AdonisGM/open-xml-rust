@@ -26,7 +26,7 @@ pub mod validate;
 mod value;
 mod writer;
 
-pub use element::{ElementDef, XmlRead, XmlWrite, read_document, rt};
+pub use element::{AttrDef, ElementDef, XmlRead, XmlWrite, read_document, rt};
 pub use error::{Error, Result};
 pub use ns::Ns;
 pub use raw::{ExtraChild, RawAttribute, RawElement, RawName, RawNode};
