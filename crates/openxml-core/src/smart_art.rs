@@ -136,19 +136,21 @@ pub fn read_smart_art(
     for list in children.values_mut() {
         list.sort_by_key(|(ord, _)| *ord);
     }
+    /// Each point is expanded once: a connection list that reaches a point
+    /// twice (a cycle, or shared children) cannot make the tree grow.
     fn build(
         id: &str,
         by_id: &HashMap<String, &dgm::CT_Pt>,
         children: &HashMap<String, Vec<(u32, String)>>,
-        depth: usize,
+        seen: &mut std::collections::HashSet<String>,
     ) -> Vec<SmartArtNode> {
-        if depth > 64 {
-            return Vec::new(); // a cycle
-        }
         let mut out = Vec::new();
         for (_, child) in children.get(id).map(Vec::as_slice).unwrap_or(&[]) {
             let Some(p) = by_id.get(child) else { continue };
             if !matches!(p.type_, None | Some(dgm::ST_PtType::Node | dgm::ST_PtType::Asst)) {
+                continue;
+            }
+            if !seen.insert(child.clone()) {
                 continue;
             }
             let text = p.t.as_deref().map(text_of).unwrap_or_default();
@@ -159,7 +161,7 @@ pub fn read_smart_art(
                     .and_then(|s| s.phldr_t.clone()),
                 text,
                 assistant: p.type_ == Some(dgm::ST_PtType::Asst),
-                children: build(child, by_id, children, depth + 1),
+                children: build(child, by_id, children, seen),
             });
         }
         out
@@ -170,7 +172,12 @@ pub fn read_smart_art(
         .and_then(|p| key(&p.model_id));
     Ok(SmartArt {
         layout,
-        nodes: root.map(|r| build(&r, &by_id, &children, 0)).unwrap_or_default(),
+        nodes: root
+            .map(|r| {
+                let mut seen = std::collections::HashSet::from([r.clone()]);
+                build(&r, &by_id, &children, &mut seen)
+            })
+            .unwrap_or_default(),
     })
 }
 
@@ -222,11 +229,46 @@ mod tests {
         let asst = &d.nodes[0].children[0];
         assert!(asst.assistant);
         assert_eq!(asst.placeholder.as_deref(), Some("[Text]"));
-        // A connection cycle stops instead of recursing forever.
-        assert!(asst.children[0].text == "A");
-        assert!(d.outline().lines().count() > 3);
+        // A connection back to an ancestor is not followed.
+        assert!(asst.children.is_empty());
+        assert_eq!(d.outline(), "A\n  \nB\nline\nF");
         assert!(read_smart_art(&pkg, &host, "rId9", None).is_err());
         assert!(read_smart_art(&pkg, &host, "rId1", Some("rId9")).is_err());
+    }
+
+    #[test]
+    fn shared_children_are_expanded_once() {
+        // Thirty levels where every node has the same two children would be
+        // 2^30 nodes when expanded naively.
+        let mut pts = String::from(r#"<dgm:pt modelId="0" type="doc"/>"#);
+        let mut cxns = String::new();
+        for level in 1..=30 {
+            for side in 0..2 {
+                pts.push_str(&format!(r#"<dgm:pt modelId="{}"/>"#, level * 2 + side));
+                for parent_side in 0..2 {
+                    let parent = if level == 1 {
+                        0
+                    } else {
+                        (level - 1) * 2 + parent_side
+                    };
+                    cxns.push_str(&format!(
+                        r#"<dgm:cxn modelId="{}{}{}" srcId="{parent}" destId="{}" srcOrd="{side}" destOrd="0"/>"#,
+                        1000 + level,
+                        side,
+                        parent_side,
+                        level * 2 + side
+                    ));
+                }
+            }
+        }
+        let (pkg, host) = package(&format!(
+            r#"<dgm:dataModel xmlns:dgm="{DGM}"><dgm:ptLst>{pts}</dgm:ptLst><dgm:cxnLst>{cxns}</dgm:cxnLst></dgm:dataModel>"#
+        ));
+        let d = read_smart_art(&pkg, &host, "rId1", None).unwrap();
+        fn count(nodes: &[SmartArtNode]) -> usize {
+            nodes.iter().map(|n| 1 + count(&n.children)).sum()
+        }
+        assert_eq!(count(&d.nodes), 60, "each point once");
     }
 
     #[test]
