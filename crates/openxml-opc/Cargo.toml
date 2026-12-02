@@ -18,11 +18,27 @@ sha1 = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 hmac = { workspace = true, optional = true }
 getrandom = { workspace = true, optional = true }
+rsa = { workspace = true, optional = true }
+x509-cert = { workspace = true, optional = true }
+roxmltree = { workspace = true, optional = true }
 
 [features]
 default = []
-# Encrypted packages (MS-OFFCRYPTO): opening with a password, encrypting.
-crypto = ["dep:cfb", "dep:aes", "dep:cbc", "dep:ecb", "dep:sha1", "dep:sha2", "dep:hmac", "dep:getrandom"]
+# Encrypted packages (MS-OFFCRYPTO): opening with a password, encrypting;
+# digital signatures (ECMA-376 Part 2 §13): verifying.
+crypto = [
+    "dep:cfb",
+    "dep:aes",
+    "dep:cbc",
+    "dep:ecb",
+    "dep:sha1",
+    "dep:sha2",
+    "dep:hmac",
+    "dep:getrandom",
+    "dep:rsa",
+    "dep:x509-cert",
+    "dep:roxmltree",
+]
 
 [lints]
 workspace = true

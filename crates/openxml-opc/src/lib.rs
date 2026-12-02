@@ -5,7 +5,7 @@
 //! packages, validates part names, resolves relationship targets and manages
 //! the `[Content_Types].xml` stream and core properties. With the `crypto`
 //! feature it also opens and writes password-encrypted packages
-//! ([`crypto`]).
+//! ([`crypto`]) and checks digital signatures ([`signature`]).
 //!
 //! ```
 //! use openxml_opc::{Package, PartName, known::{content_types, rel_types}};
@@ -32,6 +32,8 @@ pub mod known;
 mod package;
 mod part_name;
 mod relationships;
+#[cfg(feature = "crypto")]
+pub mod signature;
 
 pub use content_types::{CONTENT_TYPES_ITEM, ContentTypes};
 pub use core_properties::{CoreProperties, w3cdtf_from_unix, w3cdtf_now};

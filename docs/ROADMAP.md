@@ -73,7 +73,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
 | A | Done where Office samples exist | Formula engine, external links, calculation chain upkeep, pivot tables, building blocks, citations, mail merge, SmartArt (reading). **Blocked, no Office-authored sample:** Flat OPC, font embedding. Results below |
 | 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
-| 5 | In progress | Semantic validator, version-aware checks, encrypted packages (open and write). Digital signatures next. Results below |
+| 5 | In progress | Semantic validator, version-aware checks, encrypted packages (open and write), digital signatures (verifying). Signing next. Results below |
 
 ### Phase 2 findings (extension spike)
 
@@ -310,8 +310,30 @@ without a password says so (`Error::Encrypted`); a binary Office file is
 | msoffcrypto-tool's files decrypted by us | identical bytes |
 | Our files opened by Office | not checked: samples kept in `target/office-samples` |
 
+**Digital signatures** (`openxml_opc::signature::verify_signatures`,
+feature `crypto`): for each signature part, every reference's digest (the
+signed parts, relationship parts through the relationship transform,
+the signature's own objects through Canonical XML 1.0) and the RSA
+signature value under the signer's certificate; the report gives the
+signer, the issuer, the signing time and the signed parts, read only
+from what the signature signs. Trusting the certificate (chain, validity,
+revocation) is left to the application.
+
+| Check | Result |
+|-------|--------|
+| Office signatures verified (Word, Excel, PowerPoint 2007–2016, Word 2011 for Mac; XAdES-BES and XAdES-X-L; two signers) | 14 of 14 (Apache POI) |
+| Saved unchanged through `Package`, `Document`, `Workbook`, `Presentation` | still valid |
+| A changed part, content type, relationship, removed part, signing time, digest or signature value | reported |
+| Canonical XML 1.0 | the specification's examples (§3.3, §3.4) |
+
+Found on the way: Word 2011 for Mac writes the PKCS #1 DigestInfo without
+the hash algorithm's NULL parameters; RFC 8017 asks verifiers to accept
+both forms, as Java does. Strict packages' relationship types are read in
+their Transitional spelling, so the transform tries both.
+
 New dependencies, all behind `crypto`: `cfb`, `aes`, `cbc`, `ecb`, `sha1`,
-`sha2`, `hmac`, `getrandom` (RustCrypto and friends, MIT or Apache-2.0).
+`sha2`, `hmac`, `getrandom`, `rsa`, `x509-cert`, and `roxmltree` (already
+used by the code generator) (RustCrypto and friends, MIT or Apache-2.0).
 `scripts/check.sh` and `coverage.sh` run with `--all-features`; clippy
 also runs without features.
 
@@ -341,7 +363,8 @@ here instead and done in one pass later.
   on placeholder fallbacks.
 - Guide pages for phase 5: validation (errors and warnings, `openxml
   validate`), the minimum Office version, encrypted files (the `crypto`
-  feature, passwords, what is written).
+  feature, passwords, what is written), signatures (what `is_valid` means,
+  certificates, editing a signed file breaks its signatures).
 
 - The API reference published with the site (`docs.yml`) is 315 MB of
   rustdoc (165 MB for `openxml-schema`), within the 1 GB Pages limit;

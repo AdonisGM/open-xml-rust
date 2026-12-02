@@ -184,6 +184,10 @@ fn committed_fixtures_have_required_content() {
             let Ok(text) = decode_xml_bytes(part.data()) else {
                 continue;
             };
+            // Parts that are empty by definition (the signature origin).
+            if text.trim().is_empty() {
+                continue;
+            }
             if let Some(result) = openxml_schema::validate_xml(&text) {
                 checked += 1;
                 for i in result.unwrap() {
