@@ -26,9 +26,16 @@ fn only_xml_space_on_t(message: &str) -> bool {
         && errors.iter().all(|l| {
             // `<t>` of SpreadsheetML and `<text>` of threaded comments (whose
             // schema does not declare xml:space either; Excel writes it).
-            (l.contains("element t: Schemas validity error")
-                || l.contains("element text: Schemas validity error"))
-                && l.contains("attribute '{http://www.w3.org/XML/1998/namespace}space' is not allowed")
+            // The element is read from `Element '{namespace}name'`, which
+            // every libxml2 version prints (older ones also prefix the line
+            // with `element t:`).
+            let element = l
+                .split_once("Element '")
+                .and_then(|(_, rest)| rest.split_once('\''))
+                .map(|(name, _)| name.rsplit('}').next().unwrap_or(name));
+            matches!(element, Some("t" | "text"))
+                && l.contains("attribute '{http://www.w3.org/XML/1998/namespace}space': The attribute")
+                && l.contains("is not allowed")
         })
 }
 
@@ -51,8 +58,18 @@ pub fn assert_saved_valid(wb: &mut Workbook) -> Vec<u8> {
 
 #[test]
 fn the_accepted_deviation_is_narrow() {
+    // libxml2 2.9 (macOS) and later versions (Linux) word it differently.
     let t_error = "-:2: element t: Schemas validity error : Element '{urn:x}t', attribute '{http://www.w3.org/XML/1998/namespace}space': The attribute '{http://www.w3.org/XML/1998/namespace}space' is not allowed.\n- fails to validate\n";
     assert!(only_xml_space_on_t(t_error));
+    let newer = "-:1: Schemas validity error : Element '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t', attribute '{http://www.w3.org/XML/1998/namespace}space': The attribute '{http://www.w3.org/XML/1998/namespace}space' is not allowed.\n- fails to validate\n";
+    assert!(only_xml_space_on_t(newer));
+    let text = "-:1: Schemas validity error : Element '{urn:tc}text', attribute '{http://www.w3.org/XML/1998/namespace}space': The attribute '{http://www.w3.org/XML/1998/namespace}space' is not allowed.\n";
+    assert!(only_xml_space_on_t(text));
+    // The same attribute on another element, or another attribute on `<t>`.
+    let on_r = newer.replace("main}t'", "main}r'");
+    assert!(!only_xml_space_on_t(&on_r));
+    let other_attr = "-:1: Schemas validity error : Element '{urn:x}t', attribute 'foo': The attribute 'foo' is not allowed.\n";
+    assert!(!only_xml_space_on_t(other_attr));
     let other = "-:3: element c: Schemas validity error : Element 'c': This element is not expected.\n";
     assert!(!only_xml_space_on_t(other));
     assert!(!only_xml_space_on_t(&format!("{t_error}{other}")));
