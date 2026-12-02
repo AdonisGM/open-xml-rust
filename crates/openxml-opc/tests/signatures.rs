@@ -379,3 +379,147 @@ fn only_signed_content_is_reported() {
     assert!(has(&found, "the signature covers no package parts"), "{found:?}");
     assert!(verify_signatures(&pkg)[0].signed_parts.is_empty());
 }
+
+// ----- Signing ---------------------------------------------------------------
+
+use openxml_opc::signature::{Signer, sign};
+
+fn fixture_text(path: &str) -> String {
+    std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures")
+            .join(path),
+    )
+    .unwrap()
+}
+
+fn signer() -> Signer {
+    let pem = fixture_text("signing/test-key.pem");
+    Signer::from_pem(&pem, &pem).unwrap()
+}
+
+fn unsigned(name: &str) -> Package {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name);
+    Package::open_path(path).unwrap()
+}
+
+#[test]
+fn signed_packages_verify_and_survive_saving() {
+    let mut pkg = unsigned("poi/sample.docx");
+    let signer = signer().comment("Approved & signed").time("2026-12-02T10:00:00Z");
+    let name = sign(&mut pkg, &signer).unwrap();
+    assert_eq!(name, pn("/_xmlsignatures/sig1.xml"));
+    let saved = Package::from_bytes(&pkg.to_bytes().unwrap()).unwrap();
+    let reports = verify_signatures(&saved);
+    assert_eq!(reports.len(), 1);
+    let r = &reports[0];
+    assert!(r.is_valid(), "{:?}", r.problems);
+    assert_eq!(r.signer.as_deref(), Some("CN=Muj Klic"));
+    assert_eq!(r.time.as_deref(), Some("2026-12-02T10:00:00Z"));
+    for part in [
+        "/word/document.xml",
+        "/word/styles.xml",
+        "/_rels/.rels",
+        "/word/_rels/document.xml.rels",
+    ] {
+        assert!(r.signed_parts.contains(&pn(part)), "{part}: {:?}", r.signed_parts);
+    }
+    // Core properties are not signed (Office lets them change).
+    assert!(!r.signed_parts.contains(&pn("/docProps/core.xml")));
+    let xml = String::from_utf8(saved.part(&name).unwrap().data().to_vec()).unwrap();
+    for needle in [
+        "<SignatureComments>Approved &amp; signed</SignatureComments>",
+        "xmldsig-more#rsa-sha256",
+        "<xd:SigningTime>2026-12-02T10:00:00Z</xd:SigningTime>",
+        "<X509IssuerName>CN=Muj Klic</X509IssuerName>",
+        // 0x5C0E6BDE
+        "<X509SerialNumber>1544448990</X509SerialNumber>",
+    ] {
+        assert!(xml.contains(needle), "{needle}");
+    }
+    assert_eq!(
+        saved.part(&name).unwrap().content_type(),
+        openxml_opc::signature::SIGNATURE_CONTENT_TYPE
+    );
+
+    // Editing afterwards breaks it.
+    let mut edited = saved;
+    let doc = pn("/word/document.xml");
+    let part = edited.part_mut(&doc).unwrap();
+    let mut data = part.data().to_vec();
+    data.push(b' ');
+    part.set_data(data);
+    assert!(!verify_signatures(&edited)[0].is_valid());
+}
+
+#[test]
+fn a_new_signature_keeps_the_others_and_signs_what_office_signs() {
+    for file in [
+        "ms-office-2010-signed.docx",
+        "ms-office-2010-signed.xlsx",
+        "ms-office-2010-signed.pptx",
+        "PPT2016withComment.pptx",
+    ] {
+        let mut pkg = signed(file);
+        let office = verify_signatures(&pkg).remove(0);
+        let name = sign(&mut pkg, &signer()).unwrap();
+        assert_eq!(name, pn("/_xmlsignatures/sig2.xml"), "{file}");
+        let saved = Package::from_bytes(&pkg.to_bytes().unwrap()).unwrap();
+        let reports = verify_signatures(&saved);
+        assert_eq!(reports.len(), 2, "{file}");
+        assert_valid(file, &reports);
+        // The same parts as Office's own signature.
+        let ours = reports.iter().find(|r| r.part == name).unwrap();
+        let mut a = office.signed_parts.clone();
+        let mut b = ours.signed_parts.clone();
+        a.sort();
+        b.sort();
+        assert_eq!(a, b, "{file}");
+    }
+}
+
+#[test]
+fn signers_are_checked() {
+    let key1 = fixture_text("signing/test-key.pem");
+    let key2 = fixture_text("signing/test-key2.pem");
+    let err = |key: &str, cert: &str| Signer::from_pem(key, cert).unwrap_err().to_string();
+    assert!(err(&key1, &key2).contains("the certificate is not the key's"));
+    assert!(err("", &key1).contains("no private key"));
+    assert!(err(&key1, "").contains("no certificate"));
+    assert!(
+        err(
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----",
+            &key1
+        )
+        .contains("encrypted private keys")
+    );
+    assert!(
+        err(
+            "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+            &key1
+        )
+        .contains("not an unencrypted RSA")
+    );
+    let bad_cert = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
+    assert!(err(&key1, bad_cert).contains("unreadable certificate"));
+    // Debug output never shows the key.
+    let debug = format!("{:?}", signer().comment("c"));
+    assert!(debug.contains("comment") && !debug.contains("key"), "{debug}");
+}
+
+#[test]
+fn a_package_with_a_dangling_relationship_is_not_signed() {
+    let mut pkg = unsigned("poi/sample.docx");
+    pkg.relationships_mut(Some(&pn("/word/document.xml")))
+        .unwrap()
+        .add(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+            "media/none.png",
+            TargetMode::Internal,
+        );
+    let err = sign(&mut pkg, &signer()).unwrap_err();
+    assert!(err.to_string().contains("points at no part"), "{err}");
+    assert!(verify_signatures(&pkg).is_empty());
+}

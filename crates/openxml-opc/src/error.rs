@@ -37,6 +37,8 @@ pub enum Error {
     WrongPassword,
     /// An encrypted package cannot be decrypted or encrypted.
     Encryption(String),
+    /// A package cannot be signed.
+    Signature(String),
 }
 
 impl fmt::Display for Error {
@@ -60,6 +62,7 @@ impl fmt::Display for Error {
             ),
             Error::WrongPassword => write!(f, "the password is wrong"),
             Error::Encryption(m) => write!(f, "encrypted package: {m}"),
+            Error::Signature(m) => write!(f, "digital signature: {m}"),
         }
     }
 }
@@ -129,6 +132,7 @@ mod tests {
             (Error::CompoundFile, "compound file"),
             (Error::WrongPassword, "password is wrong"),
             (Error::Encryption("e".into()), "encrypted package: e"),
+            (Error::Signature("s".into()), "digital signature: s"),
         ];
         for (error, expected) in cases {
             assert!(error.to_string().contains(expected), "{error}");

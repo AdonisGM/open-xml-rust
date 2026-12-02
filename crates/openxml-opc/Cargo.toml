@@ -25,7 +25,7 @@ roxmltree = { workspace = true, optional = true }
 [features]
 default = []
 # Encrypted packages (MS-OFFCRYPTO): opening with a password, encrypting;
-# digital signatures (ECMA-376 Part 2 §13): verifying.
+# digital signatures (ECMA-376 Part 2 §13): verifying and signing.
 crypto = [
     "dep:cfb",
     "dep:aes",

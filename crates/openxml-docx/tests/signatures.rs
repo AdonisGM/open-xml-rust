@@ -49,3 +49,33 @@ fn a_changed_document_breaks_its_signature() {
         report.problems
     );
 }
+
+#[test]
+fn a_new_document_signs_and_verifies() {
+    let pem = std::fs::read_to_string(workspace_root().join("fixtures/signing/test-key.pem")).unwrap();
+    let signer = openxml_opc::signature::Signer::from_pem(&pem, &pem)
+        .unwrap()
+        .comment("Approved");
+    let mut doc = Document::new();
+    doc.add_paragraph("Signed with openxml.");
+    let mut pkg = doc.into_package().unwrap();
+    openxml_opc::signature::sign(&mut pkg, &signer).unwrap();
+    let bytes = pkg.to_bytes().unwrap();
+    openxml_testkit::keep_office_sample("signed-test-key.docx", &bytes);
+    let saved = Package::from_bytes(&bytes).unwrap();
+    let report = &verify_signatures(&saved)[0];
+    assert!(report.is_valid(), "{:?}", report.problems);
+    assert!(
+        report
+            .signed_parts
+            .iter()
+            .any(|p| p.as_str() == "/word/document.xml")
+    );
+    // The signed file still opens as a document.
+    assert!(
+        Document::from_bytes(&bytes)
+            .unwrap()
+            .text()
+            .contains("Signed with openxml.")
+    );
+}

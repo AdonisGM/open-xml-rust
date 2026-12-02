@@ -12,9 +12,9 @@ Measured:
 | ECMA-376 Transitional complex types | 1431 / 1431 generated |
 | ECMA-376 Transitional simple types | 595 / 595 generated (enums or aliases) |
 | Global elements with a complex type | 146 / 146 have an `ElementDef` (the 28 simple-typed `vt:*` globals are fields of `CT_Variant`) |
-| Test suite | 830 passed, 0 failed, 4 ignored (the ignored ones need an external corpus) |
-| Line coverage, hand-written crates | 89.9 % – 98.0 % per crate (gated, see below) |
-| Line coverage, generated schema code | 44.3 % of ~174 600 instrumented lines (reported, not gated) |
+| Test suite | 958 Rust tests passed, 0 failed, 7 ignored (the ignored ones need an external corpus); 65 Python tool tests |
+| Line coverage, hand-written crates | 90.4 % – 98.7 % per crate (gated, see below) |
+| Line coverage, generated schema code | 46.9 % of ~174 600 instrumented lines (reported, not gated) |
 
 ### What the coverage numbers mean
 
@@ -36,14 +36,15 @@ numbers to watch are the round-trip differences and the count of content
 still held as raw XML, not line coverage. The coverage report prints the
 generated code on its own line so the figure stays visible.
 
-Estimated (judgement, not measurement):
+Estimated (judgement, not measurement), after phases 0–5; the first
+column of gaps is what the plan started from:
 
-| Compared with | Level | Main gaps |
-|---------------|-------|-----------|
-| Open XML SDK | ~60–70 % | Microsoft extension schemas (w14/w15/w16, x14/x15/xr, p14/p15, a14/a16, c14–c16, cx, wps, threaded comments) are preserved but not typed; markup compatibility is preserved but not processed; validator checks structure only; no Flat OPC, digital signatures or encrypted packages |
-| Office, open and save without loss | ~95 % | Password-protected (encrypted) files cannot be opened |
-| Office, create and edit through the API | Word ~60–65 %, PowerPoint ~55–60 %, Excel ~40–50 % | Pivot tables, sparklines, slicers, chartex charts, modern comments, `wps` shapes, SmartArt authoring, building blocks, mail merge, font embedding, a formula engine with 16 functions |
-| Office, rendering, layout, PDF export | 0 % | Out of scope for a file-format library |
+| Compared with | Before the plan | Now | Gaps left |
+|---------------|-----------------|-----|-----------|
+| Open XML SDK | ~60–70 % | ~80–85 % | Flat OPC; the SDK's full schema validation per Office version (ours checks structure, semantics and the oldest Office that reads a file) |
+| Office, open and save without loss | ~95 % | ~97 % | Strict relationship types are written in their Transitional spelling |
+| Office, create and edit through the API | Word ~60–65 %, PowerPoint ~55–60 %, Excel ~40–50 % | Word ~70–75 %, PowerPoint ~60–65 %, Excel ~55–65 % | Sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel (no Office-authored samples); SmartArt authoring; font embedding |
+| Office, rendering, layout, PDF export | 0 % | 0 % | Out of scope for a file-format library |
 
 ## Phases
 
@@ -73,7 +74,7 @@ Order: 0 → 1, then (2 → 3 → 4) alongside A, and 5 last.
 | 3 | Done | All 115 publishable extension namespaces generated (all vendored schemas except `iact`, whose W3C InkML types are unpublished); results below |
 | A | Done where Office samples exist | Formula engine, external links, calculation chain upkeep, pivot tables, building blocks, citations, mail merge, SmartArt (reading). **Blocked, no Office-authored sample:** Flat OPC, font embedding. Results below |
 | 4 | Done where Office samples exist | Word comment replies and done state, Excel threaded comments, Word text boxes as `wps` shapes, Office 2016 charts (waterfall, box and whisker, sunburst, treemap) in Word and PowerPoint. **Blocked, no Office-authored sample:** sparklines, slicers, PowerPoint modern comments, histogram/Pareto/funnel/region map charts, Office 2016 charts in Excel. Results below |
-| 5 | In progress | Semantic validator, version-aware checks, encrypted packages (open and write), digital signatures (verifying). Signing next. Results below |
+| 5 | Done | Semantic validator, version-aware checks, encrypted packages (open and write), digital signatures (verifying and signing). Opening our encrypted and signed files in Office is not checked yet. Results below |
 
 ### Phase 2 findings (extension spike)
 
@@ -326,6 +327,27 @@ revocation) is left to the application.
 | A changed part, content type, relationship, removed part, signing time, digest or signature value | reported |
 | Canonical XML 1.0 | the specification's examples (§3.3, §3.4) |
 
+**Signing** (`openxml_opc::signature::sign` with a `Signer` from a PEM or
+DER RSA key and certificate): Office's structure as Office 2010 and later
+write it — the package object (manifest and signing time), the Office
+object (`SignatureInfoV1`) and XAdES-BES signed properties (signing time,
+certificate digest, issuer and serial) — with RSA and SHA-256; the parts
+and relationships Office 2010 signs (Apache POI's list); a new signature
+next to existing ones.
+
+| Check | Result |
+|-------|--------|
+| Our verifier accepts our signatures (new Word, Excel, PowerPoint files; Office files signed a second time) | yes |
+| Signed parts equal Office's own signature's (Office 2010 Word, Excel, PowerPoint; PowerPoint 2016) | identical sets |
+| An independent checker (Python: lxml Canonical XML, `cryptography` RSA and X.509, the relationship transform written from the specification) | our 6 signatures pass; it also passes 10 of the 12 Office signatures (the other two trip lxml's subtree canonicalization and the DigestInfo without NULL) |
+| Editing after signing | reported as invalid |
+| Our signed files opened by Office | not checked: samples kept in `target/office-samples` |
+
+The test keys are Apache POI's published ones (`fixtures/signing`). The
+cryptography stack is RustCrypto's current generation: `rsa` 0.10 is the
+first release with constant-time private-key operations
+(RUSTSEC-2023-0071, the Marvin attack, affects 0.9 and earlier).
+
 Found on the way: Word 2011 for Mac writes the PKCS #1 DigestInfo without
 the hash algorithm's NULL parameters; RFC 8017 asks verifiers to accept
 both forms, as Java does. Strict packages' relationship types are read in
@@ -364,7 +386,8 @@ here instead and done in one pass later.
 - Guide pages for phase 5: validation (errors and warnings, `openxml
   validate`), the minimum Office version, encrypted files (the `crypto`
   feature, passwords, what is written), signatures (what `is_valid` means,
-  certificates, editing a signed file breaks its signatures).
+  certificates, editing a signed file breaks its signatures, signing and
+  the test keys).
 
 - The API reference published with the site (`docs.yml`) is 315 MB of
   rustdoc (165 MB for `openxml-schema`), within the 1 GB Pages limit;

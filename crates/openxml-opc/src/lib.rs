@@ -5,7 +5,7 @@
 //! packages, validates part names, resolves relationship targets and manages
 //! the `[Content_Types].xml` stream and core properties. With the `crypto`
 //! feature it also opens and writes password-encrypted packages
-//! ([`crypto`]) and checks digital signatures ([`signature`]).
+//! ([`crypto`]) and verifies and makes digital signatures ([`signature`]).
 //!
 //! ```
 //! use openxml_opc::{Package, PartName, known::{content_types, rel_types}};

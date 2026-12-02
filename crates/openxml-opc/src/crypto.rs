@@ -27,7 +27,10 @@
 
 use std::io::{Cursor, Read, Write};
 
-use aes::cipher::{BlockDecryptMut, BlockEncryptMut, KeyInit, KeyIvInit, block_padding::NoPadding};
+use aes::cipher::{
+    BlockCipherDecrypt, BlockCipherEncrypt, BlockModeDecrypt, BlockModeEncrypt, BlockSizeUser, KeyInit,
+    KeyIvInit, block_padding::NoPadding, consts::U16,
+};
 use hmac::Mac;
 use openxml_xml::{Base64Binary, Ns, RawElement, XmlValue};
 use sha1::Digest;
@@ -128,22 +131,18 @@ const SIZES: &str = "key, IV and data sizes are checked";
 fn cbc_raw(key: &[u8], iv: &[u8], data: &[u8], encrypt: bool) -> Vec<u8> {
     fn run<C>(key: &[u8], iv: &[u8], buf: &mut [u8], encrypt: bool)
     where
-        C: aes::cipher::BlockCipher
-            + aes::cipher::BlockEncrypt
-            + aes::cipher::BlockDecrypt
-            + KeyInit
-            + aes::cipher::BlockSizeUser<BlockSize = aes::cipher::consts::U16>,
+        C: BlockCipherEncrypt + BlockCipherDecrypt + KeyInit + BlockSizeUser<BlockSize = U16>,
     {
         let len = buf.len();
         if encrypt {
             cbc::Encryptor::<C>::new_from_slices(key, iv)
                 .expect(SIZES)
-                .encrypt_padded_mut::<NoPadding>(buf, len)
+                .encrypt_padded::<NoPadding>(buf, len)
                 .expect(SIZES);
         } else {
             cbc::Decryptor::<C>::new_from_slices(key, iv)
                 .expect(SIZES)
-                .decrypt_padded_mut::<NoPadding>(buf)
+                .decrypt_padded::<NoPadding>(buf)
                 .expect(SIZES);
         }
     }
@@ -166,14 +165,11 @@ fn cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
 fn ecb_decrypt(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
     fn run<C>(key: &[u8], buf: &mut [u8])
     where
-        C: aes::cipher::BlockCipher
-            + aes::cipher::BlockDecrypt
-            + KeyInit
-            + aes::cipher::BlockSizeUser<BlockSize = aes::cipher::consts::U16>,
+        C: BlockCipherDecrypt + KeyInit + BlockSizeUser<BlockSize = U16>,
     {
         ecb::Decryptor::<C>::new_from_slice(key)
             .expect(SIZES)
-            .decrypt_padded_mut::<NoPadding>(buf)
+            .decrypt_padded::<NoPadding>(buf)
             .expect(SIZES);
     }
     check_aes(key, data)?;

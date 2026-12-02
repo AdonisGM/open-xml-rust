@@ -1,6 +1,6 @@
 //! Digital signatures (ECMA-376 Part 2 §13, XML Signature with the
 //! package's own references): checking the signatures Office puts in
-//! `/_xmlsignatures`.
+//! `/_xmlsignatures`, and signing as Office does ([`sign`]).
 //!
 //! [`verify_signatures`] checks, for each signature part, that every
 //! reference still has its digest (the signed parts, through the
@@ -23,7 +23,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use rsa::pkcs8::DecodePublicKey;
-use rsa::{Pkcs1v15Sign, RsaPublicKey};
+use rsa::{Pkcs1v15Sign, PublicKey};
 use sha1::Digest;
 use x509_cert::der::{Decode, Encode};
 
@@ -318,14 +318,14 @@ fn check(pkg: &Package, root: &Node, report: &mut SignatureReport) {
             return;
         }
     };
-    report.signer = Some(cert.tbs_certificate.subject.to_string());
-    report.issuer = Some(cert.tbs_certificate.issuer.to_string());
-    let key = cert
-        .tbs_certificate
-        .subject_public_key_info
+    let tbs = cert.tbs_certificate();
+    report.signer = Some(tbs.subject().to_string());
+    report.issuer = Some(tbs.issuer().to_string());
+    let key = tbs
+        .subject_public_key_info()
         .to_der()
         .ok()
-        .and_then(|der| RsaPublicKey::from_public_key_der(&der).ok());
+        .and_then(|der: Vec<u8>| PublicKey::from_public_key_der(&der).ok());
     let Some(key) = key else {
         problems.push("the certificate's key is not an RSA key".into());
         return;
@@ -483,6 +483,11 @@ fn relationship_transform(rels: &[&Relationship], transform: &Node, strict: bool
             _ => {}
         }
     }
+    transformed_relationships(rels, &ids, &types, strict)
+}
+
+/// The relationship transform's output for the selected ids and types.
+fn transformed_relationships(rels: &[&Relationship], ids: &[&str], types: &[&str], strict: bool) -> String {
     let selected: BTreeMap<&str, &Relationship> = rels
         .iter()
         .filter(|r| ids.contains(&r.id.as_str()) || types.contains(&r.rel_type.as_str()))
@@ -512,6 +517,556 @@ fn relationship_transform(rels: &[&Relationship], transform: &Node, strict: bool
     }
     out.push_str("</Relationships>");
     out
+}
+
+// ----- Signing -------------------------------------------------------------
+
+/// Content type of the signature origin part.
+pub const ORIGIN_CONTENT_TYPE: &str = "application/vnd.openxmlformats-package.digital-signature-origin";
+/// Content type of a signature part.
+pub const SIGNATURE_CONTENT_TYPE: &str =
+    "application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml";
+
+const SHA256_DIGEST: &str = "http://www.w3.org/2001/04/xmlenc#sha256";
+const RSA_SHA256: &str = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
+const XADES: &str = "http://uri.etsi.org/01903/v1.3.2#";
+const OFFICE_DIGSIG: &str = "http://schemas.microsoft.com/office/2006/digsig";
+const RELS_CONTENT_TYPE: &str = "application/vnd.openxmlformats-package.relationships+xml";
+
+/// The relationship types whose targets a signature covers: Office 2010's
+/// list, as Apache POI keeps it (the part after `/relationships/`).
+const SIGNED_TYPES: &[&str] = &[
+    "activeXControlBinary",
+    "aFChunk",
+    "attachedTemplate",
+    "attachedToolbars",
+    "audio",
+    "calcChain",
+    "chart",
+    "chartColorStyle",
+    "chartLayout",
+    "chartsheet",
+    "chartStyle",
+    "chartUserShapes",
+    "classificationlabels",
+    "commentAuthors",
+    "comments",
+    "connections",
+    "connectorXml",
+    "control",
+    "ctrlProp",
+    "customData",
+    "customProperty",
+    "customXml",
+    "diagram",
+    "diagramColors",
+    "diagramColorsHeader",
+    "diagramData",
+    "diagramDrawing",
+    "diagramLayout",
+    "diagramLayoutHeader",
+    "diagramQuickStyle",
+    "diagramQuickStyleHeader",
+    "dialogsheet",
+    "dictionary",
+    "documentParts",
+    "downRev",
+    "drawing",
+    "endnotes",
+    "externalLink",
+    "externalLinkPath",
+    "font",
+    "fontTable",
+    "footer",
+    "footnotes",
+    "functionPrototypes",
+    "glossaryDocument",
+    "graphicFrameDoc",
+    "groupShapeXml",
+    "handoutMaster",
+    "hdphoto",
+    "header",
+    "hyperlink",
+    "image",
+    "ink",
+    "inkXml",
+    "keyMapCustomizations",
+    "legacyDiagramText",
+    "legacyDocTextInfo",
+    "mailMergeHeaderSource",
+    "mailMergeRecipientData",
+    "mailMergeSource",
+    "media",
+    "notesMaster",
+    "notesSlide",
+    "numbering",
+    "officeDocument",
+    "oleObject",
+    "package",
+    "pictureXml",
+    "pivotCacheDefinition",
+    "pivotCacheRecords",
+    "pivotTable",
+    "powerPivotData",
+    "presProps",
+    "printerSettings",
+    "queryTable",
+    "recipientData",
+    "settings",
+    "shapeXml",
+    "sharedStrings",
+    "sheetMetadata",
+    "slicer",
+    "slicerCache",
+    "slide",
+    "slideLayout",
+    "slideMaster",
+    "slideUpdateInfo",
+    "slideUpdateUrl",
+    "smartTags",
+    "styles",
+    "stylesWithEffects",
+    "table",
+    "tableSingleCells",
+    "tableStyles",
+    "tags",
+    "theme",
+    "themeOverride",
+    "timeline",
+    "timelineCache",
+    "transform",
+    "ui/altText",
+    "ui/buttonSize",
+    "ui/controlID",
+    "ui/description",
+    "ui/enabled",
+    "ui/extensibility",
+    "ui/helperText",
+    "ui/imageID",
+    "ui/imageMso",
+    "ui/keyTip",
+    "ui/label",
+    "ui/lcid",
+    "ui/loud",
+    "ui/pressed",
+    "ui/progID",
+    "ui/ribbonID",
+    "ui/showImage",
+    "ui/showLabel",
+    "ui/supertip",
+    "ui/target",
+    "ui/text",
+    "ui/title",
+    "ui/tooltip",
+    "ui/userCustomization",
+    "ui/visible",
+    "userXmlData",
+    "vbaProject",
+    "video",
+    "viewProps",
+    "vmlDrawing",
+    "volatileDependencies",
+    "webSettings",
+    "wordVbaData",
+    "worksheet",
+    "wsSortMap",
+    "xlBinaryIndex",
+    "xlExternalLinkPath/xlAlternateStartup",
+    "xlExternalLinkPath/xlLibrary",
+    "xlExternalLinkPath/xlPathMissing",
+    "xlExternalLinkPath/xlStartup",
+    "xlIntlMacrosheet",
+    "xlMacrosheet",
+    "xmlMaps",
+];
+
+fn is_signed_type(rel_type: &str) -> bool {
+    let short = rel_type
+        .rfind("/relationships/")
+        .map_or(rel_type, |i| &rel_type[i + "/relationships/".len()..]);
+    SIGNED_TYPES.contains(&short) || short.ends_with("customXml")
+}
+
+fn signing_error(message: impl Into<String>) -> crate::Error {
+    crate::Error::Signature(message.into())
+}
+
+/// Who signs: an RSA private key and its X.509 certificate, with what
+/// Office shows of the signature.
+#[derive(Clone)]
+pub struct Signer {
+    key: rsa::PrivateKey,
+    certificate: Vec<u8>,
+    comment: String,
+    time: Option<String>,
+}
+
+impl std::fmt::Debug for Signer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never the key.
+        f.debug_struct("Signer")
+            .field("comment", &self.comment)
+            .field("time", &self.time)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The `-----BEGIN label-----` blocks of PEM text, decoded.
+fn pem_blocks(text: &str) -> Vec<(String, Option<Vec<u8>>)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("-----BEGIN ") {
+        let after = &rest[start + "-----BEGIN ".len()..];
+        let Some(label_end) = after.find("-----") else {
+            break;
+        };
+        let label = &after[..label_end];
+        let body = &after[label_end + 5..];
+        let end_marker = format!("-----END {label}-----");
+        let Some(end) = body.find(&end_marker) else {
+            break;
+        };
+        out.push((label.to_owned(), base64(&body[..end])));
+        rest = &body[end + end_marker.len()..];
+    }
+    out
+}
+
+impl Signer {
+    /// A signer from DER: a PKCS #8 or PKCS #1 RSA private key, and the
+    /// certificate of its public key.
+    pub fn from_der(key: &[u8], certificate: &[u8]) -> crate::Result<Signer> {
+        use rsa::pkcs1::DecodeRsaPrivateKey;
+        use rsa::pkcs8::DecodePrivateKey;
+        let key = rsa::PrivateKey::from_pkcs8_der(key)
+            .or_else(|_| rsa::PrivateKey::from_pkcs1_der(key))
+            .map_err(|_| signing_error("the key is not an unencrypted RSA private key"))?;
+        let cert = x509_cert::Certificate::from_der(certificate)
+            .map_err(|e| signing_error(format!("unreadable certificate: {e}")))?;
+        let cert_key = cert
+            .tbs_certificate()
+            .subject_public_key_info()
+            .to_der()
+            .ok()
+            .and_then(|der: Vec<u8>| PublicKey::from_public_key_der(&der).ok());
+        if cert_key.as_ref() != Some(key.as_ref()) {
+            return Err(signing_error("the certificate is not the key's"));
+        }
+        Ok(Signer {
+            key,
+            certificate: certificate.to_vec(),
+            comment: String::new(),
+            time: None,
+        })
+    }
+
+    /// A signer from PEM: `PRIVATE KEY` (PKCS #8) or `RSA PRIVATE KEY`
+    /// (PKCS #1), and `CERTIFICATE`; both may come in one text.
+    pub fn from_pem(key: &str, certificate: &str) -> crate::Result<Signer> {
+        let find = |text: &str, labels: &[&str]| {
+            pem_blocks(text)
+                .into_iter()
+                .find(|(label, _)| labels.contains(&label.as_str()))
+        };
+        if find(key, &["ENCRYPTED PRIVATE KEY"]).is_some() {
+            return Err(signing_error("encrypted private keys are not supported"));
+        }
+        let Some((_, Some(key))) = find(key, &["PRIVATE KEY", "RSA PRIVATE KEY"]) else {
+            return Err(signing_error("no private key in the PEM text"));
+        };
+        let Some((_, Some(certificate))) = find(certificate, &["CERTIFICATE"]) else {
+            return Err(signing_error("no certificate in the PEM text"));
+        };
+        Signer::from_der(&key, &certificate)
+    }
+
+    /// The purpose of signing, which Office shows with the signature.
+    pub fn comment(mut self, comment: impl Into<String>) -> Signer {
+        self.comment = comment.into();
+        self
+    }
+
+    /// A fixed signing time (W3CDTF, such as `2026-12-02T10:00:00Z`)
+    /// instead of the current time.
+    pub fn time(mut self, time: impl Into<String>) -> Signer {
+        self.time = Some(time.into());
+        self
+    }
+}
+
+/// A part or relationship part the signature covers.
+struct ManifestEntry {
+    uri: String,
+    /// The relationship ids, for a relationship part.
+    relationship_ids: Option<Vec<String>>,
+    digest: Vec<u8>,
+}
+
+/// What Office signs: the targets of the signed relationship types, and the
+/// relationship parts through the relationship transform (as Apache POI
+/// selects them, ECMA-376 Part 2 §13.2.4).
+fn manifest(pkg: &Package) -> crate::Result<Vec<ManifestEntry>> {
+    let sha256 = |data: &[u8]| Hash::Sha256.digest(data);
+    let mut sources: Vec<Option<PartName>> = vec![None];
+    sources.extend(
+        pkg.parts()
+            .filter(|(_, p)| !p.relationships().is_empty())
+            .map(|(n, _)| Some(n.clone())),
+    );
+    let mut digested = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for source in sources {
+        let Some(rels) = pkg.relationships(source.as_ref()) else {
+            continue;
+        };
+        let mut ids = Vec::new();
+        for rel in rels.iter() {
+            // A signature's own relationships change as signatures come and go.
+            if rel.rel_type == SIGNATURE_REL_TYPE {
+                continue;
+            }
+            // External targets: the relationship, not the data.
+            if rel.target_mode == TargetMode::External {
+                ids.push(rel.id.clone());
+                continue;
+            }
+            if !is_signed_type(&rel.rel_type) {
+                continue;
+            }
+            ids.push(rel.id.clone());
+            let name = PartName::resolve(source.as_ref(), &rel.target)
+                .map_err(|e| signing_error(format!("relationship {}: {e}", rel.id)))?;
+            if !digested.insert(name.clone()) {
+                continue;
+            }
+            let part = pkg.part(&name).ok_or_else(|| {
+                signing_error(format!("relationship {} points at no part ({name})", rel.id))
+            })?;
+            let content_type = part.content_type();
+            // Office leaves custom XML data out (Apache POI's rule).
+            if rel.rel_type.ends_with("customXml") && !matches!(content_type, "inkml+xml" | "text/xml") {
+                continue;
+            }
+            out.push(ManifestEntry {
+                uri: format!("{name}?ContentType={content_type}"),
+                relationship_ids: None,
+                digest: sha256(part.data()),
+            });
+        }
+        if !ids.is_empty() {
+            let rels_name = match &source {
+                None => "/_rels/.rels".to_owned(),
+                Some(part) => part.rels_part_name().to_string(),
+            };
+            let all: Vec<&Relationship> = rels.iter().collect();
+            let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let transformed = transformed_relationships(&all, &id_refs, &[], false);
+            out.push(ManifestEntry {
+                uri: format!("{rels_name}?ContentType={RELS_CONTENT_TYPE}"),
+                relationship_ids: Some(ids),
+                digest: sha256(transformed.as_bytes()),
+            });
+        }
+    }
+    out.sort_by(|a, b| a.uri.cmp(&b.uri));
+    Ok(out)
+}
+
+fn b64(bytes: &[u8]) -> String {
+    use openxml_xml::XmlValue;
+    let mut out = String::new();
+    openxml_xml::Base64Binary(bytes.to_vec()).write_xml(&mut out);
+    out
+}
+
+fn text(value: &str) -> String {
+    let mut out = String::new();
+    escape_text(value, &mut out);
+    out
+}
+
+fn attr(value: &str) -> String {
+    let mut out = String::new();
+    escape_attr(value, &mut out);
+    out
+}
+
+/// A big-endian unsigned integer in decimal.
+fn decimal(bytes: &[u8]) -> String {
+    let mut digits: Vec<u8> = vec![0]; // little-endian, base 10
+    for &byte in bytes {
+        let mut carry = u32::from(byte);
+        for d in digits.iter_mut() {
+            let v = u32::from(*d) * 256 + carry;
+            *d = (v % 10) as u8;
+            carry = v / 10;
+        }
+        while carry > 0 {
+            digits.push((carry % 10) as u8);
+            carry /= 10;
+        }
+    }
+    while digits.len() > 1 && digits.last() == Some(&0) {
+        digits.pop();
+    }
+    digits.iter().rev().map(|d| char::from(b'0' + d)).collect()
+}
+
+fn digest_xml(digest: &[u8]) -> String {
+    format!(
+        "<DigestMethod Algorithm=\"{SHA256_DIGEST}\"/><DigestValue>{}</DigestValue>",
+        b64(digest)
+    )
+}
+
+/// The canonical form of the element with the given id in `xml`.
+fn canonical_by_id(xml: &str, id: &str) -> Vec<u8> {
+    let doc = roxmltree::Document::parse(xml).expect("the signature is well-formed");
+    let node = doc
+        .descendants()
+        .find(|n| n.attribute("Id") == Some(id))
+        .expect("the signature has the element");
+    let mut out = String::new();
+    c14n(&node, false, &mut out);
+    out.into_bytes()
+}
+
+/// Signs the package as Office does (XAdES-BES, RSA with SHA-256), adding
+/// a signature part, and returns its name. Change nothing afterwards that
+/// the signature covers: saving is fine, editing breaks the signature.
+///
+/// ```
+/// # use openxml_opc::{Package, PartName, known::{content_types, rel_types}};
+/// # use openxml_opc::signature::{Signer, sign, verify_signatures};
+/// # let mut pkg = Package::new();
+/// # let doc = PartName::new("/word/document.xml")?;
+/// # pkg.add_part(doc.clone(), content_types::WML_DOCUMENT, b"<w:document/>".to_vec())?;
+/// # pkg.add_relationship(None, rel_types::OFFICE_DOCUMENT, &doc)?;
+/// # let pem = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/signing/test-key.pem")).unwrap();
+/// let signer = Signer::from_pem(&pem, &pem)?.comment("Approved");
+/// sign(&mut pkg, &signer)?;
+/// assert!(verify_signatures(&pkg)[0].is_valid());
+/// # Ok::<(), openxml_opc::Error>(())
+/// ```
+pub fn sign(pkg: &mut Package, signer: &Signer) -> crate::Result<PartName> {
+    let entries = manifest(pkg)?;
+    let time = signer.time.clone().unwrap_or_else(crate::w3cdtf_now);
+    let cert = x509_cert::Certificate::from_der(&signer.certificate)
+        .map_err(|e| signing_error(format!("unreadable certificate: {e}")))?;
+    let tbs = cert.tbs_certificate();
+
+    let mut manifest_xml = String::from("<Manifest>");
+    for e in &entries {
+        manifest_xml.push_str(&format!("<Reference URI=\"{}\">", attr(&e.uri)));
+        if let Some(ids) = &e.relationship_ids {
+            manifest_xml.push_str(&format!("<Transforms><Transform Algorithm=\"{REL_TRANSFORM}\">"));
+            for id in ids {
+                manifest_xml.push_str(&format!(
+                    "<mdssi:RelationshipReference SourceId=\"{}\"/>",
+                    attr(id)
+                ));
+            }
+            manifest_xml.push_str(&format!(
+                "</Transform><Transform Algorithm=\"{C14N}\"/></Transforms>"
+            ));
+        }
+        manifest_xml.push_str(&digest_xml(&e.digest));
+        manifest_xml.push_str("</Reference>");
+    }
+    manifest_xml.push_str("</Manifest>");
+
+    let objects = format!(
+        "<Object Id=\"idPackageObject\" xmlns:mdssi=\"{MDSSI}\">{manifest_xml}<SignatureProperties>\
+         <SignatureProperty Id=\"idSignatureTime\" Target=\"#idPackageSignature\"><mdssi:SignatureTime>\
+         <mdssi:Format>YYYY-MM-DDThh:mm:ssTZD</mdssi:Format><mdssi:Value>{time}</mdssi:Value>\
+         </mdssi:SignatureTime></SignatureProperty></SignatureProperties></Object>\
+         <Object Id=\"idOfficeObject\"><SignatureProperties><SignatureProperty Id=\"idOfficeV1Details\" \
+         Target=\"#idPackageSignature\"><SignatureInfoV1 xmlns=\"{OFFICE_DIGSIG}\">\
+         <SignatureComments>{comment}</SignatureComments><SignatureType>1</SignatureType>\
+         <ManifestHashAlgorithm>{SHA256_DIGEST}</ManifestHashAlgorithm></SignatureInfoV1>\
+         </SignatureProperty></SignatureProperties></Object>\
+         <Object><xd:QualifyingProperties xmlns:xd=\"{XADES}\" Target=\"#idPackageSignature\">\
+         <xd:SignedProperties Id=\"idSignedProperties\"><xd:SignedSignatureProperties>\
+         <xd:SigningTime>{time}</xd:SigningTime><xd:SigningCertificate><xd:Cert><xd:CertDigest>{cert_digest}\
+         </xd:CertDigest><xd:IssuerSerial><X509IssuerName>{issuer}</X509IssuerName>\
+         <X509SerialNumber>{serial}</X509SerialNumber></xd:IssuerSerial></xd:Cert></xd:SigningCertificate>\
+         <xd:SignaturePolicyIdentifier><xd:SignaturePolicyImplied/></xd:SignaturePolicyIdentifier>\
+         </xd:SignedSignatureProperties></xd:SignedProperties></xd:QualifyingProperties></Object>",
+        time = text(&time),
+        comment = text(&signer.comment),
+        cert_digest = digest_xml(&Hash::Sha256.digest(&signer.certificate)),
+        issuer = text(&tbs.issuer().to_string()),
+        serial = decimal(tbs.serial_number().as_bytes()),
+    );
+    let open = format!("<Signature xmlns=\"{DSIG}\" Id=\"idPackageSignature\">");
+    let with_objects = format!("{open}{objects}</Signature>");
+    let reference = |id: &str, ty: &str, transforms: &str| {
+        let digest = Hash::Sha256.digest(&canonical_by_id(&with_objects, id));
+        format!(
+            "<Reference Type=\"{ty}\" URI=\"#{id}\">{transforms}{}</Reference>",
+            digest_xml(&digest)
+        )
+    };
+    let object_type = "http://www.w3.org/2000/09/xmldsig#Object";
+    let signed_info = format!(
+        "<SignedInfo><CanonicalizationMethod Algorithm=\"{C14N}\"/><SignatureMethod Algorithm=\"{RSA_SHA256}\"/>{}{}{}</SignedInfo>",
+        reference("idPackageObject", object_type, ""),
+        reference("idOfficeObject", object_type, ""),
+        reference(
+            "idSignedProperties",
+            "http://uri.etsi.org/01903#SignedProperties",
+            &format!("<Transforms><Transform Algorithm=\"{C14N}\"/></Transforms>")
+        ),
+    );
+    let info_doc = format!("{open}{signed_info}</Signature>");
+    let doc = roxmltree::Document::parse(&info_doc).expect("the signed information is well-formed");
+    let node = doc
+        .descendants()
+        .find(|n| is(n, DSIG, "SignedInfo"))
+        .expect("the signed information");
+    let mut canonical_info = String::new();
+    c14n(&node, false, &mut canonical_info);
+    let hashed = Hash::Sha256.digest(canonical_info.as_bytes());
+    let value = signer
+        .key
+        .sign(Pkcs1v15Sign::new::<sha2::Sha256>(), &hashed)
+        .map_err(|e| signing_error(format!("RSA signing failed: {e}")))?;
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n{open}{signed_info}\
+         <SignatureValue>{}</SignatureValue><KeyInfo><X509Data><X509Certificate>{}</X509Certificate>\
+         </X509Data></KeyInfo>{objects}</Signature>",
+        b64(&value),
+        b64(&signer.certificate),
+    );
+
+    // The origin part, and a new signature part next to it.
+    let origin = match signature_origin(pkg) {
+        Some(origin) => origin,
+        None => {
+            let origin = PartName::new("/_xmlsignatures/origin.sigs").expect("a valid part name");
+            if pkg.part(&origin).is_none() {
+                pkg.add_part(origin.clone(), ORIGIN_CONTENT_TYPE, Vec::new())?;
+            }
+            pkg.add_relationship(None, ORIGIN_REL_TYPE, &origin)?;
+            origin
+        }
+    };
+    let name = (1..)
+        .map(|n| PartName::new(format!("/_xmlsignatures/sig{n}.xml")).expect("a valid part name"))
+        .find(|n| pkg.part(n).is_none())
+        .expect("a free name");
+    pkg.add_part(name.clone(), SIGNATURE_CONTENT_TYPE, xml.into_bytes())?;
+    pkg.add_relationship(Some(&origin), SIGNATURE_REL_TYPE, &name)?;
+    Ok(name)
+}
+
+/// The package's signature origin part, if it has one.
+fn signature_origin(pkg: &Package) -> Option<PartName> {
+    pkg.relationships(None)?
+        .iter()
+        .filter(|r| r.rel_type == ORIGIN_REL_TYPE && r.target_mode == TargetMode::Internal)
+        .filter_map(|r| PartName::resolve(None, &r.target).ok())
+        .find(|n| pkg.part(n).is_some())
 }
 
 // ----- Canonical XML 1.0 (inclusive) of an element and its descendants -----
@@ -836,6 +1391,47 @@ Second line</text>
             "{out}"
         );
         assert!(out.contains(r#"Type="urn:custom""#), "{out}");
+    }
+
+    #[test]
+    fn serial_numbers_in_decimal() {
+        assert_eq!(decimal(&[]), "0");
+        assert_eq!(decimal(&[0, 0]), "0");
+        assert_eq!(decimal(&[0x00, 0xff]), "255");
+        assert_eq!(decimal(&[0x01, 0x00]), "256");
+        let big = u128::MAX.to_be_bytes();
+        assert_eq!(decimal(&big), u128::MAX.to_string());
+        // Longer than any integer type: 2^136.
+        let mut long = vec![1u8];
+        long.extend([0u8; 17]);
+        assert_eq!(decimal(&long), "87112285931760246646623899502532662132736");
+    }
+
+    #[test]
+    fn signed_relationship_types() {
+        assert!(is_signed_type(&format!("{TRANSITIONAL_REL_BASE}styles")));
+        assert!(is_signed_type(
+            "http://schemas.microsoft.com/office/2007/relationships/stylesWithEffects"
+        ));
+        assert!(is_signed_type(
+            "http://schemas.microsoft.com/office/2006/relationships/ui/extensibility"
+        ));
+        assert!(is_signed_type(&format!("{TRANSITIONAL_REL_BASE}customXml")));
+        assert!(!is_signed_type(
+            "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+        ));
+        assert!(!is_signed_type(ORIGIN_REL_TYPE));
+        assert!(!is_signed_type("styles-without-a-base"));
+    }
+
+    #[test]
+    fn pem_text_is_split_into_blocks() {
+        let text = "junk\n-----BEGIN A-----\nQUJD\n-----END A-----\n-----BEGIN B-----\n!!\n-----END B-----\n-----BEGIN C-----\nQQ==";
+        let blocks = pem_blocks(text);
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0], ("A".to_owned(), Some(b"ABC".to_vec())));
+        assert_eq!(blocks[1], ("B".to_owned(), None));
+        assert!(pem_blocks("-----BEGIN broken").is_empty());
     }
 
     #[test]
