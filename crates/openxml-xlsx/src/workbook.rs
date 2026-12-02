@@ -78,6 +78,9 @@ pub struct Workbook {
     styles_part: Option<PartName>,
     pub(crate) date_system: DateSystem,
     pub(crate) needs_recalc: bool,
+    /// A formula was removed from a cell: the calculation chain, which
+    /// lists formula cells, is dropped on save (Excel rebuilds it).
+    pub(crate) formulas_removed: bool,
     pub(crate) side: SideParts,
 }
 
@@ -249,6 +252,7 @@ impl Workbook {
             styles_part: Some(styles_part),
             date_system: DateSystem::V1900,
             needs_recalc: false,
+            formulas_removed: false,
             side: SideParts::default(),
         };
         wb.add_worksheet("Sheet1").expect("first sheet");
@@ -263,6 +267,22 @@ impl Workbook {
     /// Reads a workbook from bytes.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Self::from_package(Package::from_bytes(bytes)?)
+    }
+
+    /// Reads a password-encrypted workbook (feature `crypto`): Standard or
+    /// Agile encryption, as Office writes them. A wrong password is
+    /// [`openxml_opc::Error::WrongPassword`].
+    #[cfg(feature = "crypto")]
+    pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self> {
+        Self::from_package(Package::from_encrypted_bytes(bytes, password)?)
+    }
+
+    /// The workbook encrypted with `password` (feature `crypto`): Agile
+    /// encryption with AES-256 and SHA-512, as current Office versions
+    /// write.
+    #[cfg(feature = "crypto")]
+    pub fn to_encrypted_bytes(&mut self, password: &str) -> Result<Vec<u8>> {
+        Ok(openxml_opc::crypto::encrypt(&self.to_bytes()?, password)?)
     }
 
     /// Reads a workbook from a seekable reader.
@@ -349,6 +369,7 @@ impl Workbook {
             styles_part,
             date_system,
             needs_recalc: false,
+            formulas_removed: false,
             side: SideParts::default(),
         })
     }
@@ -357,6 +378,10 @@ impl Workbook {
 
     /// Writes the typed parts that changed into the package.
     pub fn flush(&mut self) -> Result<()> {
+        if self.formulas_removed {
+            self.drop_calc_chain();
+            self.formulas_removed = false;
+        }
         self.side.flush(&mut self.package)?;
         for sheet in &mut self.sheets {
             if !sheet.dirty {
@@ -649,6 +674,7 @@ impl Workbook {
             styles,
             date_system,
             needs_recalc,
+            formulas_removed,
             package,
             side,
             workbook,
@@ -666,6 +692,7 @@ impl Workbook {
             styles,
             date_system: *date_system,
             needs_recalc,
+            formulas_removed,
             index: i,
             package,
             side,

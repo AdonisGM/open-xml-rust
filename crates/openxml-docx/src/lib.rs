@@ -55,13 +55,16 @@
 
 #![warn(missing_docs)]
 
+mod bibliography;
 mod bookmarks;
+mod building_blocks;
 mod chart;
 mod comments;
 mod document;
 mod drawing;
 mod fields;
 mod format;
+mod mail_merge;
 mod markup;
 mod math;
 mod notes;
@@ -81,7 +84,9 @@ mod util;
 mod vml;
 mod walk;
 
+pub use bibliography::{Citation, Person, Source};
 pub use bookmarks::Bookmark;
+pub use building_blocks::BuildingBlock;
 pub use comments::{Comment, NewComment};
 pub use document::{Block, Document};
 pub use drawing::{
@@ -93,6 +98,7 @@ pub use format::{
     Border, BorderStyle, CellMargins, HeightRule, LineSpacing, ParagraphBorders, ParagraphFormat, RunFormat,
     TabAlignment, TabLeader, TabStop, TableAlignment, TableBorders, TableFormat, TableLayout, TableWidth,
 };
+pub use mail_merge::MailMerge;
 pub use markup::TextSpan;
 pub use math::Math;
 pub use notes::{Note, NoteKind, NotePosition, NoteProperties, NoteRestart};

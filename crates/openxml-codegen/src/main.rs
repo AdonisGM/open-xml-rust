@@ -1,4 +1,6 @@
-//! `openxml-codegen` — regenerates `crates/openxml-schema/src/generated`.
+//! `openxml-codegen` — regenerates `crates/openxml-schema/src/generated` from
+//! the ECMA-376 Transitional schemas and the Microsoft extension schemas
+//! listed in `openxml_codegen::EXTENSIONS`.
 //!
 //! ```text
 //! cargo run -p openxml-codegen            # write the generated sources
@@ -13,11 +15,11 @@ use openxml_codegen::format_source as format;
 fn main() -> ExitCode {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let check = std::env::args().any(|a| a == "--check");
-    let schemas = root.join("schemas/transitional");
-    let spec = root.join("schemas/spec-index.json");
     let out_dir = root.join("crates/openxml-schema/src/generated");
 
-    let files = match openxml_codegen::generate(&schemas, Some(&spec)) {
+    let files = match openxml_codegen::load_inputs(&root)
+        .and_then(|s| openxml_codegen::generate_with_docs(&root, s))
+    {
         Ok(f) => f,
         Err(e) => {
             eprintln!("error: {e}");

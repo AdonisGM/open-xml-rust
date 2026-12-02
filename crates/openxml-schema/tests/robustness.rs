@@ -68,9 +68,52 @@ fn mutated_parts_never_panic() {
             }
         }
     }
+    // Extension content: parts rooted in extension namespaces (threaded
+    // comments, change tracking, macro sheets, chart styles) and the
+    // extension elements found inside ECMA-376 parts, serialized on their
+    // own so that the generated extension readers see them as roots.
+    let mut extension_inputs = 0;
+    for name in [
+        "poi/64759.xlsx",
+        "poi/table-with-different-font-colors.pptx",
+        "poi/64420.xlsm",
+        "poi/chart-texture-bg.pptx",
+        "poi/shapes-with-text.docx",
+        "poi/SingleCellTable.xlsx",
+        "poi/testComment.docx",
+        // Office 2016 charts (chartex parts), one with a renamed element.
+        "sdk/Of16-02.pptx",
+        "sdk/Of16-03.docx",
+        "sdk/Of16-09-UnknownElement.docx",
+    ] {
+        let pkg = Package::open_path(fixture(name)).unwrap();
+        for (_, part) in pkg.parts() {
+            if !part.content_type().ends_with("xml") || part.data().len() > 200_000 {
+                continue;
+            }
+            let Ok(text) = decode_xml_bytes(part.data()) else {
+                continue;
+            };
+            let Ok(root) = openxml_xml::RawElement::parse(&text) else {
+                continue;
+            };
+            if root.name.ns.is_extension() {
+                inputs.push(part.data().to_vec());
+                extension_inputs += 1;
+            }
+            for e in root.descendants() {
+                if e.name.ns.is_extension() && extension_inputs < 400 {
+                    inputs.push(e.to_xml().into_bytes());
+                    extension_inputs += 1;
+                }
+            }
+        }
+    }
+    assert!(extension_inputs > 50, "{extension_inputs}");
     assert!(inputs.len() > 20);
     let (mut ok, mut err) = (0, 0);
-    for round in 0..2_000 {
+    let cfg = openxml_xml::mce::Config::ecma376();
+    for round in 0..4_000 {
         let base = &inputs[round % inputs.len()];
         let bytes = mutate(base, &mut rng);
         let Ok(text) = decode_xml_bytes(&bytes) else {
@@ -86,6 +129,10 @@ fn mutated_parts_never_panic() {
             Some(Err(_)) | None => err += 1,
         }
         let _ = openxml_schema::validate_xml(&text);
+        // Markup-compatibility processing of the same input.
+        if let Ok(out) = openxml_xml::mce::process_xml(&text, &cfg) {
+            assert!(openxml_xml::RawElement::parse(&out.xml).is_ok(), "round {round}");
+        }
     }
     println!("{ok} mutated inputs accepted, {err} rejected");
     assert!(ok > 0 && err > 0);

@@ -432,7 +432,7 @@ impl XmlRead for CT_AnchorLock {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -497,7 +497,7 @@ impl XmlRead for CT_Border {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -573,7 +573,7 @@ impl XmlRead for CT_Wrap {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {

@@ -19,3 +19,91 @@ use crate::prelude::*;
 ///
 /// Schema type `ST_RelationshipId`.
 pub type ST_RelationshipId = String;
+
+/// Attributes of this schema that the typed model keeps in `extra_attrs`;
+/// each descriptor reads and writes one with its schema type.
+pub mod attributes {
+    use super::*;
+
+    /// `r:id` attribute (global attribute).
+    pub const ID: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "id");
+
+    /// `r:embed` attribute (global attribute).
+    pub const EMBED: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "embed");
+
+    /// `r:link` attribute (global attribute).
+    pub const LINK: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "link");
+
+    /// `r:dm` attribute (global attribute).
+    pub const DM: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "dm");
+
+    /// `r:lo` attribute (global attribute).
+    pub const LO: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "lo");
+
+    /// `r:qs` attribute (global attribute).
+    pub const QS: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "qs");
+
+    /// `r:cs` attribute (global attribute).
+    pub const CS: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "cs");
+
+    /// `r:blip` attribute (global attribute).
+    pub const BLIP: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "blip");
+
+    /// `r:pict` attribute (global attribute).
+    pub const PICT: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "pict");
+
+    /// `r:href` attribute (global attribute).
+    pub const HREF: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "href");
+
+    /// `r:topLeft` attribute (global attribute).
+    pub const TOP_LEFT: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "topLeft");
+
+    /// `r:topRight` attribute (global attribute).
+    pub const TOP_RIGHT: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "topRight");
+
+    /// `r:bottomLeft` attribute (global attribute).
+    pub const BOTTOM_LEFT: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "bottomLeft");
+
+    /// `r:bottomRight` attribute (global attribute).
+    pub const BOTTOM_RIGHT: AttrDef<ST_RelationshipId> = AttrDef::new(Ns::R, "bottomRight");
+
+    /// Local names of the descriptors of this module.
+    pub const NAMES: &[&str] = &[
+        "id",
+        "embed",
+        "link",
+        "dm",
+        "lo",
+        "qs",
+        "cs",
+        "blip",
+        "pict",
+        "href",
+        "topLeft",
+        "topRight",
+        "bottomLeft",
+        "bottomRight",
+    ];
+
+    /// Whether `value` is valid for the attribute `local` of this module
+    /// (`None` if this module has no such attribute).
+    pub fn is_valid(local: &str, value: &str) -> Option<bool> {
+        match local {
+            "blip" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "bottomLeft" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "bottomRight" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "cs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "dm" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "embed" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "href" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "id" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "link" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "lo" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "pict" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "qs" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "topLeft" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            "topRight" => Some(<ST_RelationshipId as XmlValue>::parse_xml(value).is_some()),
+            _ => None,
+        }
+    }
+}

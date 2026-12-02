@@ -479,11 +479,26 @@ fn slot_for(text: &str, value: Cow<'_, str>) -> Slot {
 
 const NS_CACHE_SIZE: usize = 8;
 
+/// The namespace URI a declaration value stands for: the raw value with
+/// references expanded and white space normalized like any attribute value
+/// (XML 1.0 §3.3.3), as the declaration attribute itself is read.
+fn declared_uri(raw: &str) -> Result<Cow<'_, str>> {
+    if !raw.contains(['&', '\t', '\n', '\r']) {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let attr = quick_xml::events::attributes::Attribute {
+        key: QName("xmlns"),
+        value: Cow::Borrowed(raw),
+    };
+    Ok(attr.normalized_value(XmlVersion::Implicit1_0)?)
+}
+
 fn classify(cache: &mut Vec<(Box<str>, Ns)>, res: ResolveResult<'_>) -> Result<(Ns, Option<Box<str>>)> {
     match res {
         ResolveResult::Unbound => Ok((Ns::NONE, None)),
         ResolveResult::Bound(ns) => {
-            let uri = ns.0;
+            let uri = declared_uri(ns.0)?;
+            let uri = uri.as_ref();
             let known = match cache.iter().find(|(u, _)| &**u == uri) {
                 Some((_, n)) => *n,
                 None => {
@@ -509,6 +524,32 @@ fn classify(cache: &mut Vec<(Box<str>, Ns)>, res: ResolveResult<'_>) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn namespace_uris_are_normalized_like_their_declarations() {
+        // A literal line break in a declaration reads as a space and a
+        // reference is expanded: names resolve to the same URI that the
+        // declaration attribute reports.
+        let xml = "<x:a xmlns:x=\"urn:a\nb&amp;c\" x:k=\"1\"><x:b/></x:a>";
+        let root = crate::RawElement::parse(xml).unwrap();
+        assert_eq!(root.name.uri(), "urn:a b&c");
+        assert_eq!(root.attributes[0].value, "urn:a b&c");
+        assert_eq!(root.attributes[1].name.uri(), "urn:a b&c");
+        // Written back, the element keeps one declaration.
+        let out = root.to_xml();
+        assert_eq!(out.matches("xmlns:x=").count(), 1, "{out}");
+        assert!(crate::RawElement::parse(&out).is_ok());
+        // The default namespace (found by the mutation tests).
+        let xml = "<a xmlns=\"urn:x\ny\"><c/></a>";
+        let out = crate::RawElement::parse(xml).unwrap().to_xml();
+        assert_eq!(out.matches("xmlns=").count(), 1, "{out}");
+        let processed = crate::mce::process_xml(xml, &crate::mce::Config::ecma376()).unwrap();
+        assert!(
+            crate::RawElement::parse(&processed.xml).is_ok(),
+            "{}",
+            processed.xml
+        );
+    }
 
     const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 

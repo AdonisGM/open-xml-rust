@@ -1069,7 +1069,7 @@ impl XmlRead for CT_Arc {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1105,7 +1105,9 @@ impl XmlRead for CT_Arc {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -1265,7 +1267,7 @@ impl XmlRead for CT_Background {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1791,7 +1793,7 @@ impl XmlRead for CT_Curve {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1827,7 +1829,9 @@ impl XmlRead for CT_Curve {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -1939,7 +1943,7 @@ impl XmlRead for CT_F {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2199,7 +2203,7 @@ impl XmlRead for CT_Fill {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2286,7 +2290,7 @@ impl XmlRead for CT_Formulas {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2664,7 +2668,7 @@ impl XmlRead for CT_Group {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2708,12 +2712,14 @@ impl XmlRead for CT_Group {
                         this.choice.push(CT_Group_Choice::read_choice(r, &child)?);
                         pos = 1;
                     }
-                    _ => match pos {
-                        1 => this
-                            .choice
-                            .push(CT_Group_Choice::Other(Box::new(RawElement::read(r, &child)?))),
-                        _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
-                    },
+                    _ => {
+                        match pos {
+                            1 => this.choice.push(CT_Group_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
+                            _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
+                        }
+                    }
                 }
             }
         }
@@ -2869,7 +2875,7 @@ impl XmlRead for CT_H {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2918,7 +2924,7 @@ impl XmlRead for CT_Handles {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3488,7 +3494,7 @@ impl XmlRead for CT_Image {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3524,7 +3530,9 @@ impl XmlRead for CT_Image {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -3826,7 +3834,7 @@ impl XmlRead for CT_ImageData {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -4333,7 +4341,7 @@ impl XmlRead for CT_Line {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4369,7 +4377,9 @@ impl XmlRead for CT_Line {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -4897,7 +4907,7 @@ impl XmlRead for CT_Oval {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4933,7 +4943,9 @@ impl XmlRead for CT_Oval {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -5153,7 +5165,7 @@ impl XmlRead for CT_Path {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -5643,7 +5655,7 @@ impl XmlRead for CT_PolyLine {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5677,9 +5689,9 @@ impl XmlRead for CT_PolyLine {
                         pos = 1;
                     }
                     _ => match pos {
-                        1 => this
-                            .choice
-                            .push(CT_PolyLine_Choice::Other(Box::new(RawElement::read(r, &child)?))),
+                        1 => this.choice.push(CT_PolyLine_Choice::Other(Box::new(rt::other(
+                            RawElement::read(r, &child)?,
+                        )))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -6206,7 +6218,7 @@ impl XmlRead for CT_Rect {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6242,7 +6254,9 @@ impl XmlRead for CT_Rect {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -6776,7 +6790,7 @@ impl XmlRead for CT_RoundRect {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6812,7 +6826,9 @@ impl XmlRead for CT_RoundRect {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -7001,7 +7017,7 @@ impl XmlRead for CT_Shadow {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -7519,7 +7535,7 @@ impl XmlRead for CT_Shape {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -7554,12 +7570,14 @@ impl XmlRead for CT_Shape {
                         this.choice.push(CT_Shape_Choice::read_choice(r, &child)?);
                         pos = 1;
                     }
-                    _ => match pos {
-                        1 => this
-                            .choice
-                            .push(CT_Shape_Choice::Other(Box::new(RawElement::read(r, &child)?))),
-                        _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
-                    },
+                    _ => {
+                        match pos {
+                            1 => this.choice.push(CT_Shape_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
+                            _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
+                        }
+                    }
                 }
             }
         }
@@ -8114,7 +8132,7 @@ impl XmlRead for CT_Shapetype {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -8158,7 +8176,9 @@ impl XmlRead for CT_Shapetype {
                     _ => match pos {
                         1 => this
                             .shape_elements
-                            .push(EG_ShapeElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_ShapeElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -8510,7 +8530,7 @@ impl XmlRead for CT_Stroke {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -8724,7 +8744,7 @@ impl XmlRead for CT_TextPath {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -8815,7 +8835,7 @@ impl XmlRead for CT_Textbox {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -8981,7 +9001,7 @@ impl CT_Group_Choice {
             (Ns::V, "rect") => Self::Rect(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::V, "roundrect") => Self::Roundrect(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::O, "diagram") => Self::Diagram(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -9195,7 +9215,7 @@ impl CT_PolyLine_Choice {
             (Ns::XVML, "ClientData") => Self::ClientData(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::PVML, "textdata") => Self::Textdata(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::O, "ink") => Self::Ink(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -9382,7 +9402,7 @@ impl CT_Shape_Choice {
             (Ns::O, "ink") => Self::Ink(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::PVML, "iscomment") => Self::Iscomment(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::O, "equationxml") => Self::Equationxml(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -9500,7 +9520,7 @@ impl CT_Textbox_Choice {
     pub fn read_choice(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::W, "txbxContent") => Self::TxbxContent(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -9609,7 +9629,7 @@ impl EG_ShapeElements {
             (Ns::W10, "borderright") => Self::Borderright(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::XVML, "ClientData") => Self::ClientData(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::PVML, "textdata") => Self::Textdata(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 

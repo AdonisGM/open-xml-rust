@@ -37,8 +37,44 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
                 m.ns, g.local, m.name, g.const_name
             );
         }
+        for g in &m.simple_globals {
+            let _ = writeln!(
+                root,
+                "        (Ns::{}, {:?}) => {{ let d = {}::elements::{}; d.parse(xml).map(|v| d.to_xml(&v)) }}",
+                m.ns, g.local, m.name, g.const_name
+            );
+        }
     }
     root.push_str("        _ => return None,\n    })\n}\n");
+    // The extension namespaces compiled in, and attribute checks across
+    // modules (the gate tests use them, so a new namespace is examined
+    // without editing the tests).
+    let extensions: Vec<String> = krate
+        .modules
+        .iter()
+        .filter(|m| crate::lower::ns_by_ident(&m.ns).is_extension())
+        .map(|m| format!("openxml_xml::Ns::{}", m.ns))
+        .collect();
+    let _ = writeln!(
+        root,
+        "\n/// The Microsoft extension namespaces generated into this crate.\npub const EXTENSION_NAMESPACES: &[openxml_xml::Ns] = &[{}];",
+        extensions.join(", ")
+    );
+    root.push_str(
+        "\n/// Whether `value` is valid for the attribute descriptor `{ns}local` of any module\n\
+         /// (`None` if no module has such a descriptor).\n\
+         pub fn attribute_is_valid(ns: openxml_xml::Ns, local: &str, value: &str) -> Option<bool> {\n\
+         \x20   use openxml_xml::Ns;\n\
+         \x20   match ns {\n",
+    );
+    for m in krate.modules.iter().filter(|m| !m.attributes.is_empty()) {
+        let _ = writeln!(
+            root,
+            "        Ns::{} => {}::attributes::is_valid(local, value),",
+            m.ns, m.name
+        );
+    }
+    root.push_str("        _ => None,\n    }\n}\n");
     root.push_str(
         "\n/// Whether `(ns, local)` names a global element of the schemas.\n\
          pub fn is_known_root(ns: openxml_xml::Ns, local: &str) -> bool {\n\
@@ -52,6 +88,11 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
             m.globals
                 .iter()
                 .map(move |g| format!("(Ns::{}, {:?})", m.ns, g.local))
+                .chain(
+                    m.simple_globals
+                        .iter()
+                        .map(move |g| format!("(Ns::{}, {:?})", m.ns, g.local)),
+                )
         })
         .collect();
     root.push_str(&if pats.is_empty() {
@@ -103,6 +144,14 @@ pub fn emit_crate(krate: &Crate) -> Vec<(String, String)> {
             let _ = writeln!(
                 root,
                 "        (Ns::{}, {:?}) => {{ let d = {}::elements::{}; d.parse(xml).map(|v| d.validate(&v)) }}",
+                m.ns, g.local, m.name, g.const_name
+            );
+        }
+        // A simple-typed element has nothing required beyond a valid value.
+        for g in &m.simple_globals {
+            let _ = writeln!(
+                root,
+                "        (Ns::{}, {:?}) => {}::elements::{}.parse(xml).map(|_| Vec::new()),",
                 m.ns, g.local, m.name, g.const_name
             );
         }
@@ -214,10 +263,22 @@ fn emit_module(m: &Module) -> String {
     for e in &m.enums {
         emit_enum(&mut o, e);
     }
-    if !m.globals.is_empty() {
+    if !m.globals.is_empty() || !m.simple_globals.is_empty() {
         o.line("/// Global elements of this schema. Each can be the root of a document part.");
         o.line("pub mod elements {");
         o.line("    use super::*;");
+        for g in &m.simple_globals {
+            o.line("");
+            o.doc("    ", &g.doc);
+            let _ = writeln!(
+                o.buf,
+                "    pub const {}: SimpleElementDef<{}> = SimpleElementDef::new(Ns::{}, {});",
+                g.const_name,
+                o.value(&g.ty),
+                m.ns,
+                lit(&g.local)
+            );
+        }
         for g in &m.globals {
             o.line("");
             o.doc("    ", &g.doc);
@@ -236,6 +297,52 @@ fn emit_module(m: &Module) -> String {
                 nss.join(", ")
             );
         }
+        o.line("}");
+    }
+    if !m.attributes.is_empty() {
+        o.line("/// Attributes of this schema that the typed model keeps in `extra_attrs`;");
+        o.line("/// each descriptor reads and writes one with its schema type.");
+        o.line("pub mod attributes {");
+        o.line("    use super::*;");
+        for a in &m.attributes {
+            o.line("");
+            o.doc("    ", &a.doc);
+            let _ = writeln!(
+                o.buf,
+                "    pub const {}: AttrDef<{}> = AttrDef::new(Ns::{}, {});",
+                a.const_name,
+                o.value(&a.ty),
+                a.ns,
+                lit(&a.local)
+            );
+        }
+        o.line("");
+        o.line("    /// Local names of the descriptors of this module.");
+        let names: Vec<String> = m.attributes.iter().map(|a| lit(&a.local)).collect();
+        let _ = writeln!(o.buf, "    pub const NAMES: &[&str] = &[{}];", names.join(", "));
+        o.line("");
+        o.line("    /// Whether `value` is valid for the attribute `local` of this module");
+        o.line("    /// (`None` if this module has no such attribute).");
+        o.line("    pub fn is_valid(local: &str, value: &str) -> Option<bool> {");
+        o.line("        match local {");
+        let mut by_local: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for a in &m.attributes {
+            by_local.entry(a.local.as_str()).or_default().push(format!(
+                "<{} as XmlValue>::parse_xml(value).is_some()",
+                o.value(&a.ty)
+            ));
+        }
+        for (local, checks) in &by_local {
+            let _ = writeln!(
+                o.buf,
+                "            {} => Some({}),",
+                lit(local),
+                checks.join(" || ")
+            );
+        }
+        o.line("            _ => None,");
+        o.line("        }");
+        o.line("    }");
         o.line("}");
     }
     o.buf
@@ -602,7 +709,7 @@ fn emit_read(o: &mut Out, c: &ComplexDef) {
         o.line("                _ => {}");
         o.line("            }");
     }
-    o.line("            this.extra_attrs.push(a.to_raw());");
+    o.line("            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());");
     o.line("        }");
     match &c.content {
         ContentDef::Simple(_) => {
@@ -737,7 +844,7 @@ fn emit_read_fields(o: &mut Out, fields: &[Field]) {
             } => (
                 format!("pos <= {} && {}", i + 1, any_test(ns)),
                 format!(
-                    "this.{}.push({}::Other(Box::new(RawElement::read(r, &child)?)));",
+                    "this.{}.push({}::Other(Box::new(rt::other(RawElement::read(r, &child)?))));",
                     f.name,
                     o.path(path)
                 ),
@@ -756,7 +863,7 @@ fn emit_read_fields(o: &mut Out, fields: &[Field]) {
             } => {
                 let _ = write!(
                     arms,
-                    "{} => this.{}.push({}::Other(Box::new(RawElement::read(r, &child)?))), ",
+                    "{} => this.{}.push({}::Other(Box::new(rt::other(RawElement::read(r, &child)?)))), ",
                     i + 1,
                     f.name,
                     o.path(path)
@@ -911,14 +1018,14 @@ fn emit_enum(o: &mut Out, e: &ChoiceEnum) {
         let expr = match &v.elem.ty {
             ElemType::Complex(_) => format!("Self::{}(Box::new(XmlRead::read_xml(r, tag)?))", v.name),
             ElemType::Simple(_) => format!(
-                "match rt::read_simple(r, tag)? {{ Ok(v) => Self::{}(v), Err(raw) => Self::Other(Box::new(raw)) }}",
+                "match rt::read_simple(r, tag)? {{ Ok(v) => Self::{}(v), Err(raw) => Self::Other(Box::new(rt::other(raw))) }}",
                 v.name
             ),
             ElemType::Raw => format!("Self::{}(Box::new(RawElement::read(r, tag)?))", v.name),
         };
         let _ = writeln!(o.buf, "            {pat} => {expr},");
     }
-    o.line("            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),");
+    o.line("            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),");
     o.line("        })");
     o.line("    }");
     o.line("");

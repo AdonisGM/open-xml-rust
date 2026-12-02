@@ -1080,7 +1080,7 @@ impl XmlRead for CT_Callout {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1143,7 +1143,7 @@ impl XmlRead for CT_ClipPath {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1229,7 +1229,7 @@ impl XmlRead for CT_ColorMenu {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1291,7 +1291,7 @@ impl XmlRead for CT_ColorMru {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1342,7 +1342,7 @@ impl XmlRead for CT_Complex {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1466,7 +1466,7 @@ impl XmlRead for CT_Diagram {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1553,7 +1553,7 @@ impl XmlRead for CT_Entry {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1606,7 +1606,7 @@ impl XmlRead for CT_EquationXml {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1929,7 +1929,7 @@ impl XmlRead for CT_Extrusion {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2019,7 +2019,7 @@ impl XmlRead for CT_Fill {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2078,7 +2078,7 @@ impl XmlRead for CT_IdMap {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2145,7 +2145,7 @@ impl XmlRead for CT_Ink {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2289,7 +2289,7 @@ impl XmlRead for CT_Lock {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2404,7 +2404,7 @@ impl XmlRead for CT_OLEObject {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2533,7 +2533,7 @@ impl XmlRead for CT_Proxy {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2612,7 +2612,7 @@ impl XmlRead for CT_R {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2693,7 +2693,7 @@ impl XmlRead for CT_RegroupTable {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2790,7 +2790,7 @@ impl XmlRead for CT_Relation {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2845,7 +2845,7 @@ impl XmlRead for CT_RelationTable {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2920,7 +2920,7 @@ impl XmlRead for CT_Rules {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3069,7 +3069,7 @@ impl XmlRead for CT_ShapeDefaults {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3287,7 +3287,7 @@ impl XmlRead for CT_ShapeLayout {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3483,7 +3483,7 @@ impl XmlRead for CT_SignatureLine {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -3590,7 +3590,7 @@ impl XmlRead for CT_Skew {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -3853,7 +3853,7 @@ impl XmlRead for CT_StrokeChild {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -3971,4 +3971,307 @@ pub mod elements {
 
     /// `o:fill` element.
     pub const FILL: ElementDef<CT_Fill> = ElementDef::new(Ns::O, "fill", &[Ns::O, Ns::V]);
+}
+/// Attributes of this schema that the typed model keeps in `extra_attrs`;
+/// each descriptor reads and writes one with its schema type.
+pub mod attributes {
+    use super::*;
+
+    /// `o:bwmode` attribute (global attribute).
+    pub const BWMODE: AttrDef<ST_BWMode> = AttrDef::new(Ns::O, "bwmode");
+
+    /// `o:bwpure` attribute (global attribute).
+    pub const BWPURE: AttrDef<ST_BWMode> = AttrDef::new(Ns::O, "bwpure");
+
+    /// `o:bwnormal` attribute (global attribute).
+    pub const BWNORMAL: AttrDef<ST_BWMode> = AttrDef::new(Ns::O, "bwnormal");
+
+    /// `o:targetscreensize` attribute (global attribute).
+    pub const TARGETSCREENSIZE: AttrDef<ST_ScreenSize> = AttrDef::new(Ns::O, "targetscreensize");
+
+    /// `o:insetmode` attribute (global attribute).
+    pub const INSETMODE: AttrDef<ST_InsetMode> = AttrDef::new(Ns::O, "insetmode");
+
+    /// `o:spt` attribute (global attribute).
+    pub const SPT: AttrDef<f32> = AttrDef::new(Ns::O, "spt");
+
+    /// `o:wrapcoords` attribute (global attribute).
+    pub const WRAPCOORDS: AttrDef<String> = AttrDef::new(Ns::O, "wrapcoords");
+
+    /// `o:oned` attribute (global attribute).
+    pub const ONED: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "oned");
+
+    /// `o:regroupid` attribute (global attribute).
+    pub const REGROUPID: AttrDef<i64> = AttrDef::new(Ns::O, "regroupid");
+
+    /// `o:doubleclicknotify` attribute (global attribute).
+    pub const DOUBLECLICKNOTIFY: AttrDef<crate::shared_types::ST_TrueFalse> =
+        AttrDef::new(Ns::O, "doubleclicknotify");
+
+    /// `o:connectortype` attribute (global attribute).
+    pub const CONNECTORTYPE: AttrDef<ST_ConnectorType> = AttrDef::new(Ns::O, "connectortype");
+
+    /// `o:button` attribute (global attribute).
+    pub const BUTTON: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "button");
+
+    /// `o:userhidden` attribute (global attribute).
+    pub const USERHIDDEN: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "userhidden");
+
+    /// `o:forcedash` attribute (global attribute).
+    pub const FORCEDASH: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "forcedash");
+
+    /// `o:oleicon` attribute (global attribute).
+    pub const OLEICON: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "oleicon");
+
+    /// `o:ole` attribute (global attribute).
+    pub const OLE: AttrDef<crate::shared_types::ST_TrueFalseBlank> = AttrDef::new(Ns::O, "ole");
+
+    /// `o:preferrelative` attribute (global attribute).
+    pub const PREFERRELATIVE: AttrDef<crate::shared_types::ST_TrueFalse> =
+        AttrDef::new(Ns::O, "preferrelative");
+
+    /// `o:cliptowrap` attribute (global attribute).
+    pub const CLIPTOWRAP: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "cliptowrap");
+
+    /// `o:clip` attribute (global attribute).
+    pub const CLIP: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "clip");
+
+    /// `o:bullet` attribute (global attribute).
+    pub const BULLET: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "bullet");
+
+    /// `o:hr` attribute (global attribute).
+    pub const HR: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "hr");
+
+    /// `o:hrstd` attribute (global attribute).
+    pub const HRSTD: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "hrstd");
+
+    /// `o:hrnoshade` attribute (global attribute).
+    pub const HRNOSHADE: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "hrnoshade");
+
+    /// `o:hrpct` attribute (global attribute).
+    pub const HRPCT: AttrDef<f32> = AttrDef::new(Ns::O, "hrpct");
+
+    /// `o:hralign` attribute (global attribute).
+    pub const HRALIGN: AttrDef<ST_HrAlign> = AttrDef::new(Ns::O, "hralign");
+
+    /// `o:allowincell` attribute (global attribute).
+    pub const ALLOWINCELL: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "allowincell");
+
+    /// `o:allowoverlap` attribute (global attribute).
+    pub const ALLOWOVERLAP: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "allowoverlap");
+
+    /// `o:userdrawn` attribute (global attribute).
+    pub const USERDRAWN: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "userdrawn");
+
+    /// `o:bordertopcolor` attribute (global attribute).
+    pub const BORDERTOPCOLOR: AttrDef<String> = AttrDef::new(Ns::O, "bordertopcolor");
+
+    /// `o:borderleftcolor` attribute (global attribute).
+    pub const BORDERLEFTCOLOR: AttrDef<String> = AttrDef::new(Ns::O, "borderleftcolor");
+
+    /// `o:borderbottomcolor` attribute (global attribute).
+    pub const BORDERBOTTOMCOLOR: AttrDef<String> = AttrDef::new(Ns::O, "borderbottomcolor");
+
+    /// `o:borderrightcolor` attribute (global attribute).
+    pub const BORDERRIGHTCOLOR: AttrDef<String> = AttrDef::new(Ns::O, "borderrightcolor");
+
+    /// `o:connecttype` attribute (global attribute).
+    pub const CONNECTTYPE: AttrDef<ST_ConnectType> = AttrDef::new(Ns::O, "connecttype");
+
+    /// `o:connectlocs` attribute (global attribute).
+    pub const CONNECTLOCS: AttrDef<String> = AttrDef::new(Ns::O, "connectlocs");
+
+    /// `o:connectangles` attribute (global attribute).
+    pub const CONNECTANGLES: AttrDef<String> = AttrDef::new(Ns::O, "connectangles");
+
+    /// `o:master` attribute (global attribute).
+    pub const MASTER: AttrDef<String> = AttrDef::new(Ns::O, "master");
+
+    /// `o:extrusionok` attribute (global attribute).
+    pub const EXTRUSIONOK: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "extrusionok");
+
+    /// `o:href` attribute (global attribute).
+    pub const HREF: AttrDef<String> = AttrDef::new(Ns::O, "href");
+
+    /// `o:althref` attribute (global attribute).
+    pub const ALTHREF: AttrDef<String> = AttrDef::new(Ns::O, "althref");
+
+    /// `o:title` attribute (global attribute).
+    pub const TITLE: AttrDef<String> = AttrDef::new(Ns::O, "title");
+
+    /// `o:singleclick` attribute (global attribute).
+    pub const SINGLECLICK: AttrDef<crate::shared_types::ST_TrueFalse> = AttrDef::new(Ns::O, "singleclick");
+
+    /// `o:oleid` attribute (global attribute).
+    pub const OLEID: AttrDef<f32> = AttrDef::new(Ns::O, "oleid");
+
+    /// `o:detectmouseclick` attribute (global attribute).
+    pub const DETECTMOUSECLICK: AttrDef<crate::shared_types::ST_TrueFalse> =
+        AttrDef::new(Ns::O, "detectmouseclick");
+
+    /// `o:movie` attribute (global attribute).
+    pub const MOVIE: AttrDef<f32> = AttrDef::new(Ns::O, "movie");
+
+    /// `o:spid` attribute (global attribute).
+    pub const SPID: AttrDef<String> = AttrDef::new(Ns::O, "spid");
+
+    /// `o:opacity2` attribute (global attribute).
+    pub const OPACITY2: AttrDef<String> = AttrDef::new(Ns::O, "opacity2");
+
+    /// `o:relid` attribute (global attribute).
+    pub const RELID: AttrDef<crate::shared_relationship_reference::ST_RelationshipId> =
+        AttrDef::new(Ns::O, "relid");
+
+    /// `o:dgmlayout` attribute (global attribute).
+    pub const DGMLAYOUT: AttrDef<ST_DiagramLayout> = AttrDef::new(Ns::O, "dgmlayout");
+
+    /// `o:dgmnodekind` attribute (global attribute).
+    pub const DGMNODEKIND: AttrDef<i64> = AttrDef::new(Ns::O, "dgmnodekind");
+
+    /// `o:dgmlayoutmru` attribute (global attribute).
+    pub const DGMLAYOUTMRU: AttrDef<ST_DiagramLayout> = AttrDef::new(Ns::O, "dgmlayoutmru");
+
+    /// `o:gfxdata` attribute (global attribute).
+    pub const GFXDATA: AttrDef<Base64Binary> = AttrDef::new(Ns::O, "gfxdata");
+
+    /// `o:tableproperties` attribute (global attribute).
+    pub const TABLEPROPERTIES: AttrDef<String> = AttrDef::new(Ns::O, "tableproperties");
+
+    /// `o:tablelimits` attribute (global attribute).
+    pub const TABLELIMITS: AttrDef<String> = AttrDef::new(Ns::O, "tablelimits");
+
+    /// Local names of the descriptors of this module.
+    pub const NAMES: &[&str] = &[
+        "bwmode",
+        "bwpure",
+        "bwnormal",
+        "targetscreensize",
+        "insetmode",
+        "spt",
+        "wrapcoords",
+        "oned",
+        "regroupid",
+        "doubleclicknotify",
+        "connectortype",
+        "button",
+        "userhidden",
+        "forcedash",
+        "oleicon",
+        "ole",
+        "preferrelative",
+        "cliptowrap",
+        "clip",
+        "bullet",
+        "hr",
+        "hrstd",
+        "hrnoshade",
+        "hrpct",
+        "hralign",
+        "allowincell",
+        "allowoverlap",
+        "userdrawn",
+        "bordertopcolor",
+        "borderleftcolor",
+        "borderbottomcolor",
+        "borderrightcolor",
+        "connecttype",
+        "connectlocs",
+        "connectangles",
+        "master",
+        "extrusionok",
+        "href",
+        "althref",
+        "title",
+        "singleclick",
+        "oleid",
+        "detectmouseclick",
+        "movie",
+        "spid",
+        "opacity2",
+        "relid",
+        "dgmlayout",
+        "dgmnodekind",
+        "dgmlayoutmru",
+        "gfxdata",
+        "tableproperties",
+        "tablelimits",
+    ];
+
+    /// Whether `value` is valid for the attribute `local` of this module
+    /// (`None` if this module has no such attribute).
+    pub fn is_valid(local: &str, value: &str) -> Option<bool> {
+        match local {
+            "allowincell" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "allowoverlap" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "althref" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "borderbottomcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "borderleftcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "borderrightcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "bordertopcolor" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "bullet" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "button" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "bwmode" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "bwnormal" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "bwpure" => Some(<ST_BWMode as XmlValue>::parse_xml(value).is_some()),
+            "clip" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "cliptowrap" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "connectangles" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "connectlocs" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "connectortype" => Some(<ST_ConnectorType as XmlValue>::parse_xml(value).is_some()),
+            "connecttype" => Some(<ST_ConnectType as XmlValue>::parse_xml(value).is_some()),
+            "detectmouseclick" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "dgmlayout" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
+            "dgmlayoutmru" => Some(<ST_DiagramLayout as XmlValue>::parse_xml(value).is_some()),
+            "dgmnodekind" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
+            "doubleclicknotify" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "extrusionok" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "forcedash" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "gfxdata" => Some(<Base64Binary as XmlValue>::parse_xml(value).is_some()),
+            "hr" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "hralign" => Some(<ST_HrAlign as XmlValue>::parse_xml(value).is_some()),
+            "href" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "hrnoshade" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "hrpct" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "hrstd" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "insetmode" => Some(<ST_InsetMode as XmlValue>::parse_xml(value).is_some()),
+            "master" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "movie" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "ole" => Some(<crate::shared_types::ST_TrueFalseBlank as XmlValue>::parse_xml(value).is_some()),
+            "oleicon" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "oleid" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "oned" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "opacity2" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "preferrelative" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "regroupid" => Some(<i64 as XmlValue>::parse_xml(value).is_some()),
+            "relid" => Some(
+                <crate::shared_relationship_reference::ST_RelationshipId as XmlValue>::parse_xml(value)
+                    .is_some(),
+            ),
+            "singleclick" => {
+                Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some())
+            }
+            "spid" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "spt" => Some(<f32 as XmlValue>::parse_xml(value).is_some()),
+            "tablelimits" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "tableproperties" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "targetscreensize" => Some(<ST_ScreenSize as XmlValue>::parse_xml(value).is_some()),
+            "title" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            "userdrawn" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "userhidden" => Some(<crate::shared_types::ST_TrueFalse as XmlValue>::parse_xml(value).is_some()),
+            "wrapcoords" => Some(<String as XmlValue>::parse_xml(value).is_some()),
+            _ => None,
+        }
+    }
 }

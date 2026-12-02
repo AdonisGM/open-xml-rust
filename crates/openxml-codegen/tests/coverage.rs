@@ -151,8 +151,8 @@ fn uri(ident: &str) -> String {
 
 #[test]
 fn every_type_element_attribute_and_value_is_generated() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../schemas/transitional");
-    let schemas = openxml_codegen::load_schemas(&root).unwrap();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let schemas = openxml_codegen::load_inputs(&root).unwrap();
     let reg = Registry::new(schemas);
     let krate = lower(&reg, &SpecIndex::empty());
     let expect = Expect { reg: &reg };

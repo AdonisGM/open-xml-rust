@@ -504,7 +504,7 @@ impl XmlRead for CT_Acc {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -589,7 +589,7 @@ impl XmlRead for CT_AccPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -672,7 +672,7 @@ impl XmlRead for CT_Bar {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -757,7 +757,7 @@ impl XmlRead for CT_BarPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -840,7 +840,7 @@ impl XmlRead for CT_BorderBox {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -939,7 +939,7 @@ impl XmlRead for CT_BorderBoxPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1127,7 +1127,7 @@ impl XmlRead for CT_Box {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1220,7 +1220,7 @@ impl XmlRead for CT_BoxPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1370,7 +1370,7 @@ impl XmlRead for CT_BreakBin {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1426,7 +1426,7 @@ impl XmlRead for CT_BreakBinSub {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1485,7 +1485,7 @@ impl XmlRead for CT_Char {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -1536,7 +1536,7 @@ impl XmlRead for CT_CtrlPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1604,7 +1604,7 @@ impl XmlRead for CT_D {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1701,7 +1701,7 @@ impl XmlRead for CT_DPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1844,7 +1844,7 @@ impl XmlRead for CT_EqArr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -1941,7 +1941,7 @@ impl XmlRead for CT_EqArrPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2086,7 +2086,7 @@ impl XmlRead for CT_F {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2188,7 +2188,7 @@ impl XmlRead for CT_FPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2278,7 +2278,7 @@ impl XmlRead for CT_FType {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2333,7 +2333,7 @@ impl XmlRead for CT_Func {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2433,7 +2433,7 @@ impl XmlRead for CT_FuncPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2501,7 +2501,7 @@ impl XmlRead for CT_GroupChr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2590,7 +2590,7 @@ impl XmlRead for CT_GroupChrPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2710,7 +2710,7 @@ impl XmlRead for CT_Integer2 {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2770,7 +2770,7 @@ impl XmlRead for CT_Integer255 {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2832,7 +2832,7 @@ impl XmlRead for CT_LimLoc {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -2887,7 +2887,7 @@ impl XmlRead for CT_LimLow {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -2987,7 +2987,7 @@ impl XmlRead for CT_LimLowPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3057,7 +3057,7 @@ impl XmlRead for CT_LimUpp {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3157,7 +3157,7 @@ impl XmlRead for CT_LimUppPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3225,7 +3225,7 @@ impl XmlRead for CT_M {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3312,7 +3312,7 @@ impl XmlRead for CT_MC {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3380,7 +3380,7 @@ impl XmlRead for CT_MCPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3461,7 +3461,7 @@ impl XmlRead for CT_MCS {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3549,7 +3549,7 @@ impl XmlRead for CT_MPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3735,7 +3735,7 @@ impl XmlRead for CT_MR {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -3816,7 +3816,7 @@ impl XmlRead for CT_ManualBreak {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -3891,7 +3891,7 @@ impl XmlRead for CT_MathPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4173,7 +4173,7 @@ impl XmlRead for CT_Nary {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4300,7 +4300,7 @@ impl XmlRead for CT_NaryPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4441,7 +4441,7 @@ impl XmlRead for CT_OMath {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4504,7 +4504,9 @@ impl XmlRead for CT_OMath {
                     _ => match pos {
                         1 => this
                             .o_math_elements
-                            .push(EG_OMathElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_OMathElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -4567,7 +4569,7 @@ impl XmlRead for CT_OMathArg {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4646,7 +4648,9 @@ impl XmlRead for CT_OMathArg {
                     _ => match pos {
                         2 => this
                             .o_math_elements
-                            .push(EG_OMathElements::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(EG_OMathElements::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -4712,7 +4716,7 @@ impl XmlRead for CT_OMathArgPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4788,7 +4792,7 @@ impl XmlRead for CT_OMathJc {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -4837,7 +4841,7 @@ impl XmlRead for CT_OMathPara {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -4924,7 +4928,7 @@ impl XmlRead for CT_OMathParaPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5028,7 +5032,7 @@ impl XmlRead for CT_OnOff {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -5077,7 +5081,7 @@ impl XmlRead for CT_Phant {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5170,7 +5174,7 @@ impl XmlRead for CT_PhantPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5315,7 +5319,7 @@ impl XmlRead for CT_R {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5377,7 +5381,9 @@ impl XmlRead for CT_R {
                     _ => match pos {
                         3 => this
                             .choice
-                            .push(CT_R_Choice::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(CT_R_Choice::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -5449,7 +5455,7 @@ impl XmlRead for CT_RPR {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5486,7 +5492,9 @@ impl XmlRead for CT_RPR {
                     _ => match pos {
                         2 => this
                             .choice
-                            .push(CT_RPR_Choice::Other(Box::new(RawElement::read(r, &child)?))),
+                            .push(CT_RPR_Choice::Other(Box::new(rt::other(RawElement::read(
+                                r, &child,
+                            )?)))),
                         _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
                     },
                 }
@@ -5563,7 +5571,7 @@ impl XmlRead for CT_Rad {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5665,7 +5673,7 @@ impl XmlRead for CT_RadPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5752,7 +5760,7 @@ impl XmlRead for CT_SPre {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5869,7 +5877,7 @@ impl XmlRead for CT_SPrePr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -5939,7 +5947,7 @@ impl XmlRead for CT_SSub {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6039,7 +6047,7 @@ impl XmlRead for CT_SSubPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6111,7 +6119,7 @@ impl XmlRead for CT_SSubSup {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6230,7 +6238,7 @@ impl XmlRead for CT_SSubSupPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6315,7 +6323,7 @@ impl XmlRead for CT_SSup {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6415,7 +6423,7 @@ impl XmlRead for CT_SSupPr {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -6490,7 +6498,7 @@ impl XmlRead for CT_Script {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6546,7 +6554,7 @@ impl XmlRead for CT_Shp {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6607,7 +6615,7 @@ impl XmlRead for CT_SpacingRule {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6667,7 +6675,7 @@ impl XmlRead for CT_String {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6723,7 +6731,7 @@ impl XmlRead for CT_Style {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6779,7 +6787,7 @@ impl XmlRead for CT_Text {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         let text = r.read_text(tag)?;
         match XmlValue::parse_xml(&text) {
@@ -6840,7 +6848,7 @@ impl XmlRead for CT_TopBot {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6906,7 +6914,7 @@ impl XmlRead for CT_TwipsMeasure {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -6968,7 +6976,7 @@ impl XmlRead for CT_UnSignedInteger {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -7028,7 +7036,7 @@ impl XmlRead for CT_XAlign {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -7088,7 +7096,7 @@ impl XmlRead for CT_YAlign {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -7135,7 +7143,7 @@ impl CT_MathPr_Choice {
         Ok(match (tag.ns(), tag.local()) {
             (Ns::M, "wrapIndent") => Self::WrapIndent(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::M, "wrapRight") => Self::WrapRight(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -7187,7 +7195,7 @@ impl CT_RPR_Choice {
             (Ns::M, "nor") => Self::Nor(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::M, "scr") => Self::Scr(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::M, "sty") => Self::Sty(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -7339,7 +7347,7 @@ impl CT_R_Choice {
                 Self::LastRenderedPageBreak(Box::new(XmlRead::read_xml(r, tag)?))
             }
             (Ns::M, "t") => Self::MT(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -7644,7 +7652,7 @@ impl EG_OMathElements {
             (Ns::W, "moveTo") => Self::MoveTo(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::M, "oMathPara") => Self::OMathPara(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::M, "oMath") => Self::OMath(Box::new(XmlRead::read_xml(r, tag)?)),
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 

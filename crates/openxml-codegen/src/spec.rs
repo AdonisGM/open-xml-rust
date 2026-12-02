@@ -21,6 +21,10 @@ pub struct Row {
 pub struct Entry {
     /// Section number, e.g. `17.3.1.22`.
     pub section: String,
+    /// The document the section belongs to, e.g. `ECMA-376 Part 1` or
+    /// `[MS-DOCX]`.
+    #[serde(default = "ecma_part1")]
+    pub source: String,
     /// Namespace prefix, e.g. `w`.
     pub ns: String,
     /// Element or type name.
@@ -42,6 +46,21 @@ pub struct Entry {
     /// Enumeration table (simple types).
     #[serde(default)]
     pub values: Vec<Row>,
+}
+
+fn ecma_part1() -> String {
+    "ECMA-376 Part 1".to_owned()
+}
+
+impl Entry {
+    /// `§section`, prefixed with the document when it is not ECMA-376 Part 1.
+    pub fn cite(&self) -> String {
+        if self.source == "ECMA-376 Part 1" {
+            format!("§{}", self.section)
+        } else {
+            format!("{} §{}", self.source, self.section)
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -69,9 +88,29 @@ impl SpecIndex {
         Self::from_json(&text)
     }
 
+    /// Loads and merges several index files (missing optional files are
+    /// skipped).
+    pub fn load_all(paths: &[&Path]) -> Result<Self, String> {
+        let mut entries = Vec::new();
+        for path in paths {
+            if !path.exists() {
+                continue;
+            }
+            let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let file: File = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            entries.extend(file.entries);
+        }
+        Ok(Self::from_entries(entries))
+    }
+
     /// Parses the index from JSON text.
     pub fn from_json(text: &str) -> Result<Self, String> {
         let file: File = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        Ok(Self::from_entries(file.entries))
+    }
+
+    fn from_entries(entries: Vec<Entry>) -> Self {
+        let file = File { entries };
         let mut idx = SpecIndex::default();
         for (i, e) in file.entries.iter().enumerate() {
             if let Some(t) = &e.type_name {
@@ -83,7 +122,7 @@ impl SpecIndex {
                 .push(i);
         }
         idx.entries = file.entries;
-        Ok(idx)
+        idx
     }
 
     /// Number of entries.
@@ -129,6 +168,15 @@ impl SpecIndex {
         (candidates.len() == 1).then(|| candidates[0])
     }
 
+    /// The section of global attribute `name`.
+    pub fn attribute(&self, ns: &str, name: &str) -> Option<&Entry> {
+        self.by_name.get(&(ns.to_owned(), name.to_owned())).and_then(|v| {
+            v.iter()
+                .map(|&i| &self.entries[i])
+                .find(|e| e.kind == "attribute")
+        })
+    }
+
     /// The section of simple type `name`.
     pub fn simple_type(&self, ns: &str, name: &str) -> Option<&Entry> {
         self.by_name.get(&(ns.to_owned(), name.to_owned())).and_then(|v| {
@@ -163,7 +211,11 @@ pub fn spec_prefix(ns_ident: &str) -> Option<&'static str> {
         "R" => "r",
         "S" => "s",
         "SL" => "sl",
-        _ => return None,
+        // Microsoft extensions are indexed under their own prefix.
+        other => match openxml_xml::Ns::all().find(|n| n.ident() == other) {
+            Some(ns) if ns.is_extension() => ns.prefix(),
+            _ => return None,
+        },
     })
 }
 
@@ -215,5 +267,60 @@ mod tests {
         assert!(idx.len() > 2500);
         assert_eq!(idx.element("w", "p", Some("CT_P")).unwrap().section, "17.3.1.22");
         assert!(SpecIndex::load(Path::new("/nonexistent.json")).is_err());
+    }
+
+    #[test]
+    fn extension_entries_cite_their_document() {
+        let json = r#"{"entries":[
+          {"section":"2.6.2.3","source":"[MS-DOCX]","ns":"w14","name":"paraId","title":"An id.","page":0,"description":"An id.","type":"ST_LongHexNumber","kind":"attribute"},
+          {"section":"2.6.1.1","source":"[MS-DOCX]","ns":"w14","name":"checkbox","title":"A check box.","page":0,"description":"","type":"CT_SdtCheckbox","kind":"element"}
+        ]}"#;
+        let idx = SpecIndex::from_json(json).unwrap();
+        assert_eq!(
+            idx.attribute("w14", "paraId").unwrap().cite(),
+            "[MS-DOCX] §2.6.2.3"
+        );
+        assert!(
+            idx.attribute("w14", "checkbox").is_none(),
+            "an element is not an attribute"
+        );
+        assert!(idx.attribute("w", "paraId").is_none());
+        assert_eq!(
+            idx.element("w14", "checkbox", None).unwrap().cite(),
+            "[MS-DOCX] §2.6.1.1"
+        );
+        // Entries without a source are ECMA-376 Part 1.
+        let ecma = SpecIndex::from_json(JSON).unwrap();
+        let p = ecma.element("w", "p", None).unwrap();
+        assert_eq!(
+            (p.source.as_str(), p.cite()),
+            ("ECMA-376 Part 1", "§17.3.1.22".to_owned())
+        );
+        // Extension namespaces are indexed under their prefix.
+        assert_eq!(spec_prefix("W14"), Some("w14"));
+        assert_eq!(spec_prefix("A14"), Some("a14"));
+        assert_eq!(spec_prefix("MC"), None);
+    }
+
+    #[test]
+    fn loads_and_merges_several_indexes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
+        let both = SpecIndex::load_all(&[
+            &root.join("spec-index.json"),
+            &root.join("microsoft/spec-index.json"),
+        ])
+        .unwrap();
+        let ecma = SpecIndex::load(&root.join("spec-index.json")).unwrap();
+        assert!(both.len() > ecma.len());
+        assert_eq!(both.attribute("w14", "paraId").unwrap().source, "[MS-DOCX]");
+        assert_eq!(both.element("w", "p", Some("CT_P")).unwrap().section, "17.3.1.22");
+        // Missing files are skipped; malformed ones are errors.
+        let only =
+            SpecIndex::load_all(&[&root.join("spec-index.json"), Path::new("/nonexistent.json")]).unwrap();
+        assert_eq!(only.len(), ecma.len());
+        let bad = std::env::temp_dir().join(format!("openxml-bad-index-{}.json", std::process::id()));
+        std::fs::write(&bad, "{").unwrap();
+        assert!(SpecIndex::load_all(&[&bad]).is_err());
+        std::fs::remove_file(&bad).unwrap();
     }
 }

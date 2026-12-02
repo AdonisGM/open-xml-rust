@@ -1,17 +1,26 @@
-//! Text boxes, simple shapes and text watermarks as VML (`w:pict`), the
-//! drawing format of ECMA-376 WordprocessingML that every consumer reads.
-//! (Word's `wps` shapes are a Microsoft extension and are not produced.)
+//! Text boxes, simple shapes and text watermarks.
+//!
+//! Shapes and watermarks are VML (`w:pict`), the drawing format of ECMA-376
+//! WordprocessingML that every consumer reads. Text boxes are written as
+//! Word 2010+ writes them: a DrawingML shape (`wps:wsp`, a Microsoft
+//! extension, [MS-DOCX]) in `mc:AlternateContent`, with the same text box
+//! in VML as the fallback for ECMA-376 consumers.
 
 use openxml_core::{Error, Length, Result};
 use openxml_opc::PartName;
 use openxml_schema::wml::{self, EG_BlockLevelElts, EG_PContent, EG_RunInnerContent};
+use openxml_schema::{dml, wps};
+use openxml_xml::mce::{self, Config};
 use openxml_xml::{Ns, RawElement, RawNode, escape_attr};
 
 use crate::document::{Document, Shared};
-use crate::drawing::Wrap;
+use crate::drawing::{
+    Floating, FrameInfo, HorizontalAnchor, HorizontalPosition, VerticalAnchor, VerticalPosition, Wrap,
+    drawing,
+};
 use crate::paragraph::ParagraphMut;
 use crate::section::{HeaderFooterKind, HeaderFooterType};
-use crate::text;
+use crate::text::{self, RunItem};
 use crate::util::parse_rgb;
 
 const NAMESPACES: &str = r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
@@ -217,8 +226,12 @@ impl ParagraphMut<'_> {
         Ok(self)
     }
 
-    /// Appends a text box (a VML rectangle with `v:textbox`) whose content
-    /// is written by `build` with ordinary paragraphs.
+    /// Appends a text box whose content is written by `build` with ordinary
+    /// paragraphs.
+    ///
+    /// As in Word, the text box is a DrawingML shape (`wps:wsp`) inside
+    /// `mc:AlternateContent`, with a VML rectangle holding the same content
+    /// as the fallback that ECMA-376 consumers select.
     ///
     /// ```
     /// use openxml_docx::{Document, Length, ShapeOptions};
@@ -250,7 +263,8 @@ impl ParagraphMut<'_> {
                 .push(EG_BlockLevelElts::P(Box::default()));
         }
         self.shared.next_drawing_id += 1;
-        let mut shape = shape_element(ShapeKind::Rectangle, options, self.shared.next_drawing_id)?;
+        let id = self.shared.next_drawing_id;
+        let mut shape = shape_element(ShapeKind::Rectangle, options, id)?;
         let mut textbox = RawElement::new(Ns::V, "textbox");
         textbox.children.push(RawNode::Element(RawElement::from_typed(
             &content,
@@ -259,12 +273,96 @@ impl ParagraphMut<'_> {
         )));
         // The text box comes before the wrapping element.
         shape.children.insert(0, RawNode::Element(textbox));
+        let fallback = pict(vec![shape]);
+
+        let hyperlink_rel = options
+            .hyperlink
+            .as_deref()
+            .map(|url| self.shared.add_hyperlink_relationship(&self.part, url))
+            .transpose()?;
+        let info = FrameInfo {
+            id,
+            name: format!("Text Box {id}"),
+            hyperlink_rel,
+            ..Default::default()
+        };
+        let data = dml::CT_GraphicalObjectData {
+            uri: Some(WPS_URI.into()),
+            any: vec![RawElement::from_typed(
+                &text_box_shape(options, content)?,
+                Ns::WPS,
+                "wsp",
+            )],
+            ..Default::default()
+        };
+        let floating = options.position.map(|(x, y)| {
+            Floating::new(
+                HorizontalPosition::Offset(HorizontalAnchor::Column, x),
+                VerticalPosition::Offset(VerticalAnchor::Paragraph, y),
+                options.wrap,
+            )
+        });
+        let choice = drawing(data, options.width, options.height, &info, floating.as_ref());
+        let EG_RunInnerContent::Pict(fallback) = fallback else {
+            unreachable!("pict() builds a picture")
+        };
+        let alternate = mce::alternate_content(
+            (Ns::WPS.prefix(), Ns::WPS.uri()),
+            vec![RawElement::from_typed(&choice, Ns::W, "drawing")],
+            vec![RawElement::from_typed(&*fallback, Ns::W, "pict")],
+        );
         self.p.p_content.push(EG_PContent::R(Box::new(wml::CT_R {
-            run_inner_content: vec![pict(vec![shape])],
+            run_inner_content: vec![EG_RunInnerContent::Other(Box::new(alternate))],
             ..Default::default()
         })));
+        self.declare_on_root(&[(Ns::MC.prefix(), Ns::MC.uri()), (Ns::WPS.prefix(), Ns::WPS.uri())]);
         Ok(self)
     }
+}
+
+/// `a:graphicData/@uri` of a Word shape.
+const WPS_URI: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+
+/// The DrawingML shape of a text box (`wps:wsp`), as Word writes it.
+fn text_box_shape(
+    options: &ShapeOptions,
+    content: wml::CT_TxbxContent,
+) -> Result<wps::CT_WordprocessingShape> {
+    let fill = match &options.fill {
+        Some(c) => format!(
+            r#"<a:solidFill><a:srgbClr val="{}"/></a:solidFill>"#,
+            &color(c)?[1..]
+        ),
+        None => "<a:noFill/>".into(),
+    };
+    let line = match &options.stroke {
+        Some(c) => format!(
+            r#"<a:ln w="{}"><a:solidFill><a:srgbClr val="{}"/></a:solidFill></a:ln>"#,
+            options.stroke_weight.as_emu().max(0),
+            &color(c)?[1..]
+        ),
+        None => "<a:ln><a:noFill/></a:ln>".into(),
+    };
+    let xml = format!(
+        r#"<wps:wsp xmlns:wps="{}" xmlns:a="{}"><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t" anchorCtr="0"><a:noAutofit/></wps:bodyPr></wps:wsp>"#,
+        Ns::WPS.uri(),
+        Ns::A.uri(),
+        options.width.as_emu().max(0),
+        options.height.as_emu().max(0),
+    );
+    let mut shape = wps::elements::WSP.parse(&xml).map_err(|source| Error::Xml {
+        part: "text box shape".into(),
+        source,
+    })?;
+    // The declarations are written where needed.
+    shape.extra_attrs.clear();
+    shape.choice_2 = Some(wps::CT_WordprocessingShape_Choice2::Txbx(Box::new(
+        wps::CT_TextboxInfo {
+            txbx_content: Some(Box::new(content)),
+            ..Default::default()
+        },
+    )));
+    Ok(shape)
 }
 
 /// Text box contents (`w:txbxContent`) inside a raw VML or DrawingML tree.
@@ -335,19 +433,27 @@ fn strip_watermarks(blocks: &mut Vec<EG_BlockLevelElts>) -> bool {
 
 impl Document {
     /// Text of each text box in the body (VML `v:textbox` and DrawingML
-    /// `wps:txbx`), in document order.
+    /// `wps:txbx`), in document order. A text box stored as alternate
+    /// content (Word's `wps` shape with a VML fallback) is listed once.
     pub fn text_boxes(&self) -> Vec<String> {
+        let config = Config::all_known();
+        let root = &self.main.extra_attrs;
         let mut contents = Vec::new();
         crate::walk::walk_blocks_ref(&self.body().block_level_elts, &mut |p| {
             for r in text::runs(&p.p_content) {
-                for c in &r.run_inner_content {
-                    match c {
-                        EG_RunInnerContent::Pict(p) => {
+                for item in text::run_items(r) {
+                    match item {
+                        RunItem::Foreign(e) => {
+                            if let Some(branch) = mce::selected_branch(e, &config, root) {
+                                text_box_contents(branch, &mut contents);
+                            }
+                        }
+                        RunItem::Content(EG_RunInnerContent::Pict(p)) => {
                             for e in &p.any {
                                 text_box_contents(e, &mut contents);
                             }
                         }
-                        EG_RunInnerContent::Drawing(d) => {
+                        RunItem::Content(EG_RunInnerContent::Drawing(d)) => {
                             for choice in &d.choice {
                                 let graphic = match choice {
                                     wml::CT_Drawing_Choice::Inline(i) => i.graphic.as_deref(),
@@ -363,7 +469,7 @@ impl Document {
                                 }
                             }
                         }
-                        _ => {}
+                        RunItem::Content(_) => {}
                     }
                 }
             }

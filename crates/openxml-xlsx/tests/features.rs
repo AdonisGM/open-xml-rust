@@ -1302,7 +1302,8 @@ fn formulas_are_calculated_on_request() {
         s.set_formula("B4", "COUNT(A1:A3)&\"/\"&COUNTA(A1:A3)").unwrap();
         s.set_formula("B5", "MAX(A1:A2)-MIN(A1:A2)").unwrap();
         s.set_formula("B6", "A1/0").unwrap();
-        s.set_formula("B7", "VLOOKUP(1,A1:A3,1)").unwrap();
+        // Volatile: the result depends on the day, so it is left to Excel.
+        s.set_formula("B7", "TODAY()").unwrap();
         s.set_formula("B8", "B7+1").unwrap();
         s.set_formula("C1", "C2+1").unwrap();
         s.set_formula("C2", "C1+1").unwrap();
@@ -1328,7 +1329,7 @@ fn formulas_are_calculated_on_request() {
     assert_eq!(
         result("B7"),
         CellValue::Empty,
-        "unsupported functions keep their result"
+        "volatile functions keep their result"
     );
     assert_eq!(result("C1"), CellValue::Empty, "circular references are skipped");
     let mut wb3 = wb2;

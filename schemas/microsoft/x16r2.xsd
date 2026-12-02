@@ -1,0 +1,5 @@
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" targetNamespace="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main" elementFormDefault="qualified" xmlns:sharedTypes="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes">
+  <xsd:import namespace="http://schemas.openxmlformats.org/spreadsheetml/2006/main" schemaLocation="../transitional/sml.xsd"/>
+  <xsd:import schemaLocation="../transitional/shared-commonSimpleTypes.xsd" namespace="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes"/>
+  <xsd:attribute name="formatCode16" type="sharedTypes:ST_Xstring"/>
+</xsd:schema>

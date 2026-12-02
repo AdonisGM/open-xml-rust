@@ -1,0 +1,86 @@
+---
+title: Excel workbooks
+description: Create, read and edit .xlsx files with openxml-xlsx.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Snippet from '../../../components/Snippet.astro';
+
+`openxml-xlsx` works on SpreadsheetML workbooks. The samples below come
+from `crates/openxml-xlsx/examples/create_workbook.rs`:
+
+```sh
+cargo run -p openxml-xlsx --example create_workbook -- out/report.xlsx
+```
+
+## Styles
+
+`add_style` returns an index for a cell format; identical styles are
+deduplicated.
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="styles" />
+
+## Cells, formulas and layout
+
+Cells are addressed as `"A1"` or as `(row, column)` pairs, both 1-based.
+Values can be strings, numbers, booleans, dates and formulas with a cached
+result.
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="cells" />
+
+## Tables
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="table" />
+
+## Conditional formatting
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="conditional" />
+
+## Data validation
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="validation" />
+
+## Notes, rich text and hyperlinks
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="comments-links" />
+
+<Aside>
+Notes are the classic comments of Excel, with their VML shapes. Threaded
+comments of Excel 365 are a Microsoft extension and are not produced yet.
+</Aside>
+
+## Pictures
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="picture" />
+
+## Printing
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="print" />
+
+## Sheets and defined names
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="sheets" />
+
+## Large sheets
+
+A streaming worksheet writes rows as they come, without keeping the whole
+sheet in memory.
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="streaming" />
+
+## Calculating formulas
+
+`calculate` evaluates formulas and stores their results, so that readers
+that do not calculate (viewers, other libraries) show values. The evaluator
+is small: arithmetic, comparisons, references and ranges, and `SUM`,
+`AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `IF`, `AND`, `OR`, `NOT`, `ABS`,
+`ROUND`, `CONCAT` and `CONCATENATE`. Excel recalculates everything when it
+opens the file.
+
+<Snippet file="crates/openxml-xlsx/examples/create_workbook.rs" region="calculate" />
+
+## Reading workbooks
+
+<Snippet file="crates/openxml-xlsx/examples/dump.rs" region="read" />
+
+Charts built from cell ranges are covered in [charts](../charts/).

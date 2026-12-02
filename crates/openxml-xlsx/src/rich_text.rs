@@ -241,6 +241,7 @@ impl WorksheetMut<'_> {
                 "text longer than {MAX_TEXT_LEN} characters"
             )));
         }
+        self.release_formula(at);
         let index = self.sst.intern_rich(text.to_rst());
         let cell = self.cell_mut(at);
         crate::worksheet::clear_value(cell);

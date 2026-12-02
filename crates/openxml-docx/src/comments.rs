@@ -1,9 +1,14 @@
 //! Comments (the comments part and the range markup that anchors them).
 
+use std::collections::HashMap;
+
 use openxml_core::{Error, Result};
-use openxml_opc::known::{content_types as ct, rel_types};
+use openxml_opc::known::{content_types as ct, ms_content_types, ms_rel_types, rel_types};
 use openxml_opc::w3cdtf_now;
+use openxml_schema::shared_types::ST_OnOff;
 use openxml_schema::wml::{self, EG_BlockLevelElts, EG_PContent, EG_RunInnerContent};
+use openxml_schema::{w14, w15};
+use openxml_xml::{HexBinary, Ns, mce};
 
 use crate::document::{Document, Shared, ensure_part};
 use crate::markup::{self, Event, TextSpan};
@@ -64,6 +69,11 @@ pub struct Comment {
     /// Text of the commented range in the body, or `None` when the comment
     /// only has a reference mark (no `commentRangeStart`/`commentRangeEnd`).
     pub anchored_text: Option<String>,
+    /// The comment this one replies to (Word 2013 threading, stored in the
+    /// `commentsExtended` part).
+    pub parent: Option<i64>,
+    /// Whether the comment is marked done (resolved).
+    pub done: bool,
 }
 
 /// Initials of a name: the first letter of each word.
@@ -74,7 +84,148 @@ fn initials_of(name: &str) -> String {
         .collect()
 }
 
+/// The paragraph id Word links comment extensions to: the `w14:paraId` of
+/// the comment's last paragraph.
+fn last_para_id(comment: &wml::CT_Comment) -> Option<HexBinary> {
+    comment.block_level_elts.iter().rev().find_map(|b| match b {
+        EG_BlockLevelElts::P(p) => Some(w14::attributes::PARA_ID.get(&p.extra_attrs)?.ok()),
+        _ => None,
+    })?
+}
+
+fn para_id_value(id: &HexBinary) -> u32 {
+    id.0.iter().fold(0u32, |v, b| v.wrapping_shl(8) | u32::from(*b))
+}
+
+fn is_done(value: Option<&ST_OnOff>) -> bool {
+    matches!(
+        value,
+        Some(ST_OnOff::Boolean(true) | ST_OnOff::OnOff1(openxml_schema::shared_types::ST_OnOff1::On))
+    )
+}
+
 impl Shared {
+    fn comments_ex_mut(&mut self) -> Result<&mut w15::CT_CommentsEx> {
+        if self.comments_ex.is_none()
+            && !self
+                .package
+                .related_parts(Some(&self.main_part), ms_rel_types::COMMENTS_EXTENDED)
+                .is_empty()
+        {
+            return Err(Error::InvalidDocument(
+                "the comment extensions of this document use another namespace (a Word 2013 preview); \
+                 they are kept but cannot be edited"
+                    .into(),
+            ));
+        }
+        ensure_part(
+            &mut self.package,
+            &self.main_part,
+            &mut self.comments_ex,
+            "/word/commentsExtended.xml",
+            "/word/commentsExtended{}.xml",
+            ms_content_types::WML_COMMENTS_EXTENDED,
+            ms_rel_types::COMMENTS_EXTENDED,
+            Default::default,
+        )
+    }
+
+    /// The paragraph id of comment `id` (see [`last_para_id`]), assigning a
+    /// new one — unique in the comments part, as Word requires — when the
+    /// last paragraph has none.
+    fn comment_para_id(&mut self, id: i64) -> Result<HexBinary> {
+        let part = self
+            .comments
+            .as_mut()
+            .ok_or_else(|| Error::NotFound(format!("comment {id}")))?;
+        let used = part
+            .value
+            .comment
+            .iter()
+            .flat_map(|c| c.block_level_elts.iter())
+            .filter_map(|b| match b {
+                EG_BlockLevelElts::P(p) => w14::attributes::PARA_ID.get(&p.extra_attrs)?.ok(),
+                _ => None,
+            })
+            .map(|v| para_id_value(&v))
+            .max()
+            .unwrap_or(0);
+        let comment = part
+            .value
+            .comment
+            .iter_mut()
+            .find(|c| c.id == Some(id))
+            .ok_or_else(|| Error::NotFound(format!("comment {id}")))?;
+        if let Some(existing) = last_para_id(comment) {
+            return Ok(existing);
+        }
+        let last = comment
+            .block_level_elts
+            .iter_mut()
+            .rev()
+            .find_map(|b| match b {
+                EG_BlockLevelElts::P(p) => Some(p),
+                _ => None,
+            })
+            .ok_or_else(|| Error::InvalidDocument(format!("comment {id} has no paragraph")))?;
+        // Word requires 0 < paraId < 0x80000000.
+        let next = (used + 1).max(1);
+        if next >= 0x8000_0000 {
+            return Err(Error::InvalidDocument(
+                "no paragraph id left in the comments part".into(),
+            ));
+        }
+        let value = HexBinary(next.to_be_bytes().to_vec());
+        w14::attributes::PARA_ID.set(&mut last.extra_attrs, &value);
+        // Consumers that do not know w14 must be able to skip the attribute.
+        mce::declare_ignorable(&mut part.value.extra_attrs, "w14", Ns::W14.uri());
+        part.dirty = true;
+        Ok(value)
+    }
+
+    /// The `commentEx` entry of paragraph id `para_id`, created if needed.
+    fn comment_ex_entry(&mut self, para_id: &HexBinary) -> Result<&mut w15::CT_CommentEx> {
+        let ex = self.comments_ex_mut()?;
+        let at = match ex
+            .comment_ex
+            .iter()
+            .position(|e| e.para_id.as_ref() == Some(para_id))
+        {
+            Some(i) => i,
+            None => {
+                ex.comment_ex.push(w15::CT_CommentEx {
+                    para_id: Some(para_id.clone()),
+                    done: Some(ST_OnOff::Boolean(false)),
+                    ..Default::default()
+                });
+                ex.comment_ex.len() - 1
+            }
+        };
+        Ok(&mut ex.comment_ex[at])
+    }
+
+    /// Parent and done state of every comment, from the comments extensions.
+    fn comment_threads(&self) -> HashMap<i64, (Option<i64>, bool)> {
+        let mut out = HashMap::new();
+        let (Some(comments), Some(ex)) = (self.comments.as_ref(), self.comments_ex.as_ref()) else {
+            return out;
+        };
+        let by_para: HashMap<Vec<u8>, i64> = comments
+            .value
+            .comment
+            .iter()
+            .filter_map(|c| Some((last_para_id(c)?.0, c.id?)))
+            .collect();
+        for e in &ex.value.comment_ex {
+            let Some(id) = e.para_id.as_ref().and_then(|p| by_para.get(&p.0)) else {
+                continue;
+            };
+            let parent = e.para_id_parent.as_ref().and_then(|p| by_para.get(&p.0)).copied();
+            out.insert(*id, (parent, is_done(e.done.as_ref())));
+        }
+        out
+    }
+
     fn comments_mut(&mut self) -> Result<&mut wml::CT_Comments> {
         ensure_part(
             &mut self.package,
@@ -154,6 +305,21 @@ fn is_reference(r: &wml::CT_R, id: i64) -> bool {
     )
 }
 
+/// Whether paragraph content is, or (inside a tracked change, where Word
+/// puts the reference of a comment on inserted text) holds, the reference
+/// run of comment `id`.
+fn holds_reference(c: &EG_PContent, id: i64) -> bool {
+    match c {
+        EG_PContent::R(r) => is_reference(r, id),
+        EG_PContent::Ins(x) | EG_PContent::Del(x) | EG_PContent::MoveFrom(x) | EG_PContent::MoveTo(x) => {
+            x.choice.iter().any(
+                |c| matches!(c, openxml_schema::wml::CT_RunTrackChange_Choice::WR(r) if is_reference(r, id)),
+            )
+        }
+        _ => false,
+    }
+}
+
 impl ParagraphMut<'_> {
     /// Adds a comment anchored to `span` of this paragraph: the range is
     /// marked with `commentRangeStart`/`commentRangeEnd` and followed by a
@@ -188,11 +354,28 @@ impl Document {
         p.add_comment(span, comment)
     }
 
-    /// Adds a reply to comment `parent`.
+    /// Adds a reply to comment `parent`. Returns the reply's id.
     ///
-    /// ECMA-376 has no reply threading (Word's `commentsExtended` part is a
-    /// Microsoft extension), so the reply is a separate comment anchored to
-    /// the same range, right after the parent. Returns the reply's id.
+    /// ECMA-376 has no reply threading, so the reply is a comment anchored to
+    /// the same range, right after the parent — what ECMA-376 consumers
+    /// show. The thread itself is recorded as Word 2013+ does: in the
+    /// `commentsExtended` part (`w15:commentEx` with `paraIdParent`), keyed
+    /// by the `w14:paraId` of each comment's last paragraph, which is
+    /// declared ignorable on the comments part.
+    ///
+    /// ```
+    /// use openxml_docx::{Document, NewComment, TextSpan};
+    ///
+    /// let mut doc = Document::new();
+    /// doc.add_paragraph("The quick brown fox");
+    /// let id = doc.add_comment(0, TextSpan::Text("brown"), &NewComment::new("Ann", "Which shade?"))?;
+    /// let reply = doc.reply_to_comment(id, &NewComment::new("Bob", "Dark brown."))?;
+    /// let doc = Document::from_bytes(&doc.to_bytes()?)?;
+    /// let comments = doc.comments();
+    /// let r = comments.iter().find(|c| c.id == reply).unwrap();
+    /// assert_eq!(r.parent, Some(id));
+    /// # Ok::<(), openxml_docx::Error>(())
+    /// ```
     pub fn reply_to_comment(&mut self, parent: i64, reply: &NewComment) -> Result<i64> {
         let exists = self
             .shared
@@ -228,11 +411,7 @@ impl Document {
                 );
             }
             if let Some(new) = reference.take() {
-                reference = markup::insert_after(
-                    &mut p.p_content,
-                    &|c| matches!(c, EG_PContent::R(r) if is_reference(r, parent)),
-                    new,
-                );
+                reference = markup::insert_after(&mut p.p_content, &|c| holds_reference(c, parent), new);
             }
         });
         if reference.is_some() {
@@ -240,7 +419,30 @@ impl Document {
                 "the reference mark of comment {parent} in the body"
             )));
         }
+        let parent_para = self.shared.comment_para_id(parent)?;
+        let reply_para = self.shared.comment_para_id(id)?;
+        self.shared.comment_ex_entry(&parent_para)?;
+        self.shared.comment_ex_entry(&reply_para)?.para_id_parent = Some(parent_para);
         Ok(id)
+    }
+
+    /// Marks comment `id` as done (resolved) or not, as Word 2013+ records
+    /// it in the `commentsExtended` part.
+    ///
+    /// ```
+    /// use openxml_docx::{Document, NewComment, TextSpan};
+    ///
+    /// let mut doc = Document::new();
+    /// doc.add_paragraph("Text");
+    /// let id = doc.add_comment(0, TextSpan::Text("Text"), &NewComment::new("Ann", "Check"))?;
+    /// doc.set_comment_done(id, true)?;
+    /// assert!(doc.comments()[0].done);
+    /// # Ok::<(), openxml_docx::Error>(())
+    /// ```
+    pub fn set_comment_done(&mut self, id: i64, done: bool) -> Result<()> {
+        let para = self.shared.comment_para_id(id)?;
+        self.shared.comment_ex_entry(&para)?.done = Some(ST_OnOff::Boolean(done));
+        Ok(())
     }
 
     /// Comments of the document with the text they are anchored to.
@@ -267,11 +469,13 @@ impl Document {
                 }
             },
         );
+        let threads = self.shared.comment_threads();
         part.value
             .comment
             .iter()
             .map(|c| {
                 let id = c.id.unwrap_or_default();
+                let (parent, done) = threads.get(&id).copied().unwrap_or((None, false));
                 Comment {
                     id,
                     author: c.author.clone(),
@@ -279,14 +483,37 @@ impl Document {
                     date: c.date.clone(),
                     text: text::blocks_text(&text::blocks(&c.block_level_elts)),
                     anchored_text: anchored.get(&id).cloned(),
+                    parent,
+                    done,
                 }
             })
             .collect()
     }
 
-    /// Removes a comment: its entry in the comments part and its range
-    /// markers and reference marks in the body and notes.
+    /// Removes a comment: its entry in the comments part, its range markers
+    /// and reference marks in the body and notes, its entry in the comments
+    /// extensions and, as Word does, its replies.
     pub fn remove_comment(&mut self, id: i64) -> Result<()> {
+        let threads = self.shared.comment_threads();
+        let replies: Vec<i64> = threads
+            .iter()
+            .filter(|(_, (parent, _))| *parent == Some(id))
+            .map(|(reply, _)| *reply)
+            .collect();
+        for reply in replies {
+            self.remove_comment(reply)?;
+        }
+        let para = self
+            .shared
+            .comments
+            .as_ref()
+            .and_then(|p| p.value.comment.iter().find(|c| c.id == Some(id)))
+            .and_then(last_para_id);
+        if let (Some(para), Some(ex)) = (para, self.shared.comments_ex.as_mut()) {
+            let before = ex.value.comment_ex.len();
+            ex.value.comment_ex.retain(|e| e.para_id.as_ref() != Some(&para));
+            ex.dirty |= ex.value.comment_ex.len() != before;
+        }
         let removed = match self.shared.comments.as_mut() {
             Some(part) => {
                 let before = part.value.comment.len();

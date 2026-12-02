@@ -35,9 +35,33 @@ openxml-pptx = { path = "crates/openxml-pptx" }
 quick-xml = "0.42"
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 roxmltree = "0.21"
+# Encrypted packages (feature `crypto` of openxml-opc).
+cfb = "0.10"
+aes = "0.9"
+cbc = { version = "0.2", features = ["block-padding"] }
+ecb = { version = "0.2", features = ["block-padding"] }
+sha1 = "0.11"
+sha2 = "0.11"
+hmac = "0.13"
+getrandom = "0.3"
+# Digital signatures (feature `crypto` of openxml-opc): RSA and X.509
+# certificates. 0.10 is the first `rsa` with constant-time private-key
+# operations (RUSTSEC-2023-0071).
+rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
+x509-cert = { version = "0.3", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# Key derivation of encrypted packages hashes 100 000 times: keep it fast in tests.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3

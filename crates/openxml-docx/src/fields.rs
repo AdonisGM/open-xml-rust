@@ -381,6 +381,11 @@ pub(crate) fn scan_blocks(items: &[EG_BlockLevelElts]) -> Vec<RawField> {
     scanner.finish()
 }
 
+/// The fields of some blocks (as [`Document::fields`] lists them).
+pub(crate) fn public_fields(items: &[EG_BlockLevelElts]) -> Vec<FieldInfo> {
+    public(scan_blocks(items))
+}
+
 fn public(fields: Vec<RawField>) -> Vec<FieldInfo> {
     fields
         .into_iter()

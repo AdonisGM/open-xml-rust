@@ -330,7 +330,7 @@ impl XmlRead for CT_Array {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -356,12 +356,14 @@ impl XmlRead for CT_Array {
                         this.choice.push(CT_Array_Choice::read_choice(r, &child)?);
                         pos = 1;
                     }
-                    _ => match pos {
-                        1 => this
-                            .choice
-                            .push(CT_Array_Choice::Other(Box::new(RawElement::read(r, &child)?))),
-                        _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
-                    },
+                    _ => {
+                        match pos {
+                            1 => this.choice.push(CT_Array_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
+                            _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
+                        }
+                    }
                 }
             }
         }
@@ -424,7 +426,7 @@ impl XmlRead for CT_Empty {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -468,7 +470,7 @@ impl XmlRead for CT_Null {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             while let Some(child) = r.next_child()? {
@@ -514,7 +516,7 @@ impl XmlRead for CT_Variant {
     fn read_xml(r: &mut XmlReader<'_>, tag: &StartTag<'_>) -> Result<Self> {
         let mut this = Self::default();
         for a in tag.attributes() {
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -634,7 +636,7 @@ impl XmlRead for CT_Vector {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         if !tag.is_empty() {
             let mut pos: u16 = 0;
@@ -663,12 +665,14 @@ impl XmlRead for CT_Vector {
                         this.choice.push(CT_Vector_Choice::read_choice(r, &child)?);
                         pos = 1;
                     }
-                    _ => match pos {
-                        1 => this
-                            .choice
-                            .push(CT_Vector_Choice::Other(Box::new(RawElement::read(r, &child)?))),
-                        _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
-                    },
+                    _ => {
+                        match pos {
+                            1 => this.choice.push(CT_Vector_Choice::Other(Box::new(rt::other(
+                                RawElement::read(r, &child)?,
+                            )))),
+                            _ => rt::push_extra(&mut this.extra_children, pos, RawElement::read(r, &child)?),
+                        }
+                    }
                 }
             }
         }
@@ -738,7 +742,7 @@ impl XmlRead for CT_Vstream {
                 }
                 _ => {}
             }
-            this.extra_attrs.push(a.to_raw());
+            rt::push_extra_attr(&mut this.extra_attrs, a.to_raw());
         }
         let text = r.read_text(tag)?;
         match XmlValue::parse_xml(&text) {
@@ -816,69 +820,69 @@ impl CT_Array_Choice {
             (Ns::VT, "variant") => Self::Variant(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "i1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "int") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Int(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "uint") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Uint(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "decimal") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Decimal(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "date") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Date(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bool") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bool(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "error") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Error(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "cy") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Cy(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -1023,120 +1027,120 @@ impl CT_Variant_Choice {
             (Ns::VT, "array") => Self::Array(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "blob") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Blob(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "oblob") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Oblob(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "empty") => Self::Empty(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "null") => Self::Null(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "i1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "int") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Int(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "uint") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Uint(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "decimal") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Decimal(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "lpstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Lpstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "lpwstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Lpwstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "date") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Date(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "filetime") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Filetime(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bool") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bool(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "cy") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Cy(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "error") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Error(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "stream") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Stream(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ostream") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ostream(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "storage") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Storage(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ostorage") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ostorage(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "vstream") => Self::Vstream(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "clsid") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Clsid(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 
@@ -1290,81 +1294,81 @@ impl CT_Vector_Choice {
             (Ns::VT, "variant") => Self::Variant(Box::new(XmlRead::read_xml(r, tag)?)),
             (Ns::VT, "i1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "i8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::I8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui1") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui1(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui2") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui2(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "ui8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Ui8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r4") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R4(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "r8") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::R8(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "lpstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Lpstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "lpwstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Lpwstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bstr") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bstr(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "date") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Date(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "filetime") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Filetime(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "bool") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Bool(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "cy") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Cy(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "error") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Error(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
             (Ns::VT, "clsid") => match rt::read_simple(r, tag)? {
                 Ok(v) => Self::Clsid(v),
-                Err(raw) => Self::Other(Box::new(raw)),
+                Err(raw) => Self::Other(Box::new(rt::other(raw))),
             },
-            _ => Self::Other(Box::new(RawElement::read(r, tag)?)),
+            _ => Self::Other(Box::new(rt::other(RawElement::read(r, tag)?))),
         })
     }
 

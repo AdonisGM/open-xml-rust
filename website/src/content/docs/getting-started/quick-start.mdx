@@ -1,0 +1,44 @@
+---
+title: Quick start
+description: Create a Word document, an Excel workbook and a PowerPoint deck from the same data.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+
+This page walks through `crates/openxml/examples/all_formats.rs`, which
+writes the same sales figures to the three formats. Run it with:
+
+```sh
+cargo run -p openxml --example all_formats -- out/
+```
+
+All code on this site comes from the examples of the repository, which
+`cargo test` compiles, so it always matches the current API.
+
+## Shared data and a chart
+
+A `Chart` describes a chart once; each format embeds it in its own way.
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="data" />
+
+## Word
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="word" />
+
+## Excel
+
+In Excel a chart reads its data from cells, so it is built from a range.
+`calculate` stores formula results for readers that do not recalculate.
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="excel" />
+
+## PowerPoint
+
+<Snippet file="crates/openxml/examples/all_formats.rs" region="powerpoint" />
+
+## Next steps
+
+- The guides for [Word](../../guides/word/), [Excel](../../guides/excel/)
+  and [PowerPoint](../../guides/powerpoint/) cover each API in depth.
+- Anything the convenience methods do not cover is reachable through the
+  [schema types](../../guides/schema/).

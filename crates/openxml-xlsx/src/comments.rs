@@ -2,8 +2,8 @@
 //! the legacy VML drawing that gives each note its box on the sheet
 //! (Part 4 §19).
 //!
-//! Excel's newer *threaded comments* live in separate parts; they are
-//! preserved untouched but not created.
+//! Excel's newer *threaded comments* live in separate parts, see
+//! [`crate::threaded`].
 //!
 //! ```
 //! use openxml_xlsx::Workbook;
@@ -28,9 +28,6 @@ use crate::parts::SideValue;
 use crate::rich_text::RichText;
 use crate::util::{column_px, remove_relationship_and_orphans, row_px};
 use crate::worksheet::{Worksheet, WorksheetMut};
-
-/// Relationship type of threaded comments (Office 2019+).
-const THREADED_COMMENTS: &str = "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment";
 
 /// A cell comment (note).
 #[derive(Clone, Debug, PartialEq)]
@@ -218,14 +215,15 @@ impl Worksheet<'_> {
         comments_part_of(self.env.package, self.part).map(|(_, p)| p)
     }
 
-    /// Whether the sheet has threaded comments (Office 365), which are
-    /// preserved but not exposed by [`Worksheet::comments`] beyond their
-    /// legacy note placeholders.
+    /// Whether the sheet has threaded comments (Office 365, see
+    /// [`Worksheet::threaded_comments`]); [`Worksheet::comments`] lists only
+    /// their legacy note placeholders.
     pub fn has_threaded_comments(&self) -> bool {
-        self.env
-            .package
-            .relationships(Some(self.part))
-            .is_some_and(|r| r.by_type(THREADED_COMMENTS).next().is_some())
+        self.env.package.relationships(Some(self.part)).is_some_and(|r| {
+            r.by_type(openxml_opc::known::ms_rel_types::THREADED_COMMENT)
+                .next()
+                .is_some()
+        })
     }
 
     /// The comments of the sheet in document order.

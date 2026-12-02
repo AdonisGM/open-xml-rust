@@ -1,0 +1,5 @@
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:w12="http://schemas.openxmlformats.org/wordprocessingml/2006/main" elementFormDefault="qualified" attributeFormDefault="qualified" blockDefault="#all" xmlns="http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash" targetNamespace="http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash" xmlns:sharedTypes="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes">
+  <xsd:import id="w12" namespace="http://schemas.openxmlformats.org/wordprocessingml/2006/main" schemaLocation="../transitional/wml.xsd"/>
+  <xsd:import schemaLocation="../transitional/shared-commonSimpleTypes.xsd" namespace="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes"/>
+  <xsd:attribute name="storeItemChecksum" type="sharedTypes:ST_String"/>
+</xsd:schema>

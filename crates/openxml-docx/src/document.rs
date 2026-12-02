@@ -47,11 +47,17 @@ pub(crate) struct Shared {
     pub numbered_list: Option<i64>,
     pub settings: Option<Typed<wml::CT_Settings>>,
     pub comments: Option<Typed<wml::CT_Comments>>,
+    /// Word 2013 comment extensions (reply threading, done state).
+    pub comments_ex: Option<Typed<openxml_schema::w15::CT_CommentsEx>>,
     pub footnotes: Option<Typed<wml::CT_Footnotes>>,
     pub endnotes: Option<Typed<wml::CT_Endnotes>>,
     /// Last identifier handed out for annotations (comments, bookmarks,
     /// revisions, content controls); new ones are allocated above it.
     pub last_id: i64,
+    /// Namespaces to declare on the root element of a part when it is next
+    /// written (as Word does for `mc` and `wps`, which content inside the
+    /// part refers to by prefix).
+    pub root_namespaces: Vec<(PartName, &'static str, &'static str)>,
 }
 
 /// Returns the typed part in `slot`, creating the part (named `name`, or
@@ -362,9 +368,11 @@ impl Document {
                         dirty: true,
                     }),
                     comments: None,
+                    comments_ex: None,
                     footnotes: None,
                     endnotes: None,
                     last_id: 0,
+                    root_namespaces: Vec::new(),
                 },
                 main,
                 main_dirty: true,
@@ -423,6 +431,20 @@ impl Document {
             rel_types::COMMENTS,
             &wml::elements::COMMENTS,
         )?;
+        // Word 2013 previews wrote the comment extensions in a pre-release
+        // namespace: such a part is not read (and is kept byte for byte).
+        let comments_ex = match read_typed(
+            &package,
+            &main_part,
+            openxml_opc::known::ms_rel_types::COMMENTS_EXTENDED,
+            &openxml_schema::w15::elements::COMMENTS_EX,
+        ) {
+            Err(Error::Xml {
+                source: openxml_xml::Error::UnexpectedRoot { .. },
+                ..
+            }) => None,
+            other => other?,
+        };
         let footnotes = read_typed(
             &package,
             &main_part,
@@ -478,9 +500,11 @@ impl Document {
                 numbered_list: None,
                 settings,
                 comments,
+                comments_ex,
                 footnotes,
                 endnotes,
                 last_id,
+                root_namespaces: Vec::new(),
             },
             main,
             main_dirty: false,
@@ -491,6 +515,22 @@ impl Document {
     /// Reads a document from bytes.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Self::from_package(Package::from_bytes(bytes)?)
+    }
+
+    /// Reads a password-encrypted document (feature `crypto`): Standard or
+    /// Agile encryption, as Office writes them. A wrong password is
+    /// [`openxml_opc::Error::WrongPassword`].
+    #[cfg(feature = "crypto")]
+    pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self> {
+        Self::from_package(Package::from_encrypted_bytes(bytes, password)?)
+    }
+
+    /// The document encrypted with `password` (feature `crypto`): Agile
+    /// encryption with AES-256 and SHA-512, as current Office versions
+    /// write.
+    #[cfg(feature = "crypto")]
+    pub fn to_encrypted_bytes(&mut self, password: &str) -> Result<Vec<u8>> {
+        Ok(openxml_opc::crypto::encrypt(&self.to_bytes()?, password)?)
     }
 
     /// Reads a document from a seekable reader.
@@ -508,6 +548,22 @@ impl Document {
     /// Called automatically by the save methods; call it before inspecting
     /// [`Document::package`] if the document was modified.
     pub fn flush(&mut self) -> Result<()> {
+        let pending = std::mem::take(&mut self.shared.root_namespaces);
+        if !pending.is_empty() {
+            declare_root_namespaces(&pending, &self.shared.main_part, &mut self.main.extra_attrs);
+            if let Some(t) = self.shared.comments.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            if let Some(t) = self.shared.footnotes.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            if let Some(t) = self.shared.endnotes.as_mut() {
+                declare_root_namespaces(&pending, &t.name, &mut t.value.extra_attrs);
+            }
+            for h in &mut self.headers {
+                declare_root_namespaces(&pending, &h.part.name, &mut h.part.value.extra_attrs);
+            }
+        }
         let pkg = &mut self.shared.package;
         if self.main_dirty {
             let ty = pkg
@@ -549,6 +605,12 @@ impl Document {
         )?;
         flush_typed(
             pkg,
+            &mut self.shared.comments_ex,
+            openxml_opc::known::ms_content_types::WML_COMMENTS_EXTENDED,
+            &openxml_schema::w15::elements::COMMENTS_EX,
+        )?;
+        flush_typed(
+            pkg,
             &mut self.shared.footnotes,
             ct::WML_FOOTNOTES,
             &wml::elements::FOOTNOTES,
@@ -587,6 +649,9 @@ impl Document {
             n.dirty = true;
         }
         if let Some(n) = self.shared.comments.as_mut() {
+            n.dirty = true;
+        }
+        if let Some(n) = self.shared.comments_ex.as_mut() {
             n.dirty = true;
         }
         if let Some(n) = self.shared.footnotes.as_mut() {
@@ -946,6 +1011,17 @@ fn read_typed<T: openxml_xml::XmlRead>(
             dirty: false,
         }),
     )
+}
+
+/// Declares on a part's root the namespaces (prefix, URI) queued for it.
+fn declare_root_namespaces(
+    pending: &[(PartName, &'static str, &'static str)],
+    part: &PartName,
+    attrs: &mut Vec<openxml_xml::RawAttribute>,
+) {
+    for (_, prefix, uri) in pending.iter().filter(|(p, _, _)| p == part) {
+        openxml_xml::mce::declare_namespace(attrs, prefix, uri);
+    }
 }
 
 fn flush_typed<T: openxml_xml::XmlWrite>(

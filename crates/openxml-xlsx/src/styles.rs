@@ -7,7 +7,7 @@
 //! returns the [`StyleId`] to put on cells.
 
 use openxml_schema::{shared_types, sml};
-use openxml_xml::{ExtraChild, HexBinary, Ns, RawElement, XmlRead};
+use openxml_xml::{ExtraChild, HexBinary, Ns, RawAttribute, RawElement, XmlRead, mce};
 
 use crate::date::is_date_format;
 
@@ -653,19 +653,26 @@ fn real_index<T>(items: &[T], extras: &[ExtraChild], k: usize) -> u32 {
         .expect("typed record is listed") as u32
 }
 
-/// The record an `mc:AlternateContent` stands for: its fallback, else its first choice.
-fn alternate_record<T: XmlRead>(ac: &RawElement) -> Option<T> {
-    let branch = ac
-        .child(Ns::MC, "Fallback")
+/// The record an `mc:AlternateContent` stands for: the branch an ECMA-376
+/// consumer selects (ECMA-376 Part 3 §9.3), else the first choice, since
+/// every wrapper occupies one index of the collection. `outer` holds the
+/// namespace declarations of the stylesheet root.
+fn alternate_record<T: XmlRead>(ac: &RawElement, outer: &[RawAttribute]) -> Option<T> {
+    let branch = mce::selected_branch(ac, mce::Config::ecma376_shared(), outer)
         .or_else(|| ac.child(Ns::MC, "Choice"))?;
     branch.elements().next()?.to_typed().ok()
 }
 
 /// The record referenced by index `real`.
-fn record_at<T: XmlRead + Clone>(items: &[T], extras: &[ExtraChild], real: u32) -> Option<T> {
+fn record_at<T: XmlRead + Clone>(
+    items: &[T],
+    extras: &[ExtraChild],
+    real: u32,
+    outer: &[RawAttribute],
+) -> Option<T> {
     match slots(items, extras).into_iter().nth(real as usize)? {
         Slot::Typed(_, item) => Some(item.clone()),
-        Slot::Alternate(ac) => alternate_record(ac),
+        Slot::Alternate(ac) => alternate_record(ac, outer),
     }
 }
 
@@ -827,22 +834,27 @@ impl Styles {
     /// The cell format with reference index `index`.
     pub fn xf(&self, index: u32) -> Option<sml::CT_Xf> {
         let xfs = self.sheet.cell_xfs.as_deref()?;
-        record_at(&xfs.xf, &xfs.extra_children, index)
+        record_at(&xfs.xf, &xfs.extra_children, index, &self.sheet.extra_attrs)
     }
 
     fn font(&self, index: u32) -> Option<sml::CT_Font> {
         let fonts = self.sheet.fonts.as_deref()?;
-        record_at(&fonts.font, &fonts.extra_children, index)
+        record_at(&fonts.font, &fonts.extra_children, index, &self.sheet.extra_attrs)
     }
 
     fn fill(&self, index: u32) -> Option<sml::CT_Fill> {
         let fills = self.sheet.fills.as_deref()?;
-        record_at(&fills.fill, &fills.extra_children, index)
+        record_at(&fills.fill, &fills.extra_children, index, &self.sheet.extra_attrs)
     }
 
     fn border(&self, index: u32) -> Option<sml::CT_Border> {
         let borders = self.sheet.borders.as_deref()?;
-        record_at(&borders.border, &borders.extra_children, index)
+        record_at(
+            &borders.border,
+            &borders.extra_children,
+            index,
+            &self.sheet.extra_attrs,
+        )
     }
 
     fn recompute_dates(&mut self) {
@@ -1368,7 +1380,8 @@ impl Styles {
         let xf_id = match existing {
             Some(id) => {
                 let xfs = self.sheet.cell_style_xfs.as_deref();
-                let current: Option<sml::CT_Xf> = xfs.and_then(|x| record_at(&x.xf, &x.extra_children, id));
+                let current: Option<sml::CT_Xf> =
+                    xfs.and_then(|x| record_at(&x.xf, &x.extra_children, id, &self.sheet.extra_attrs));
                 if current.as_ref() != Some(&parent) {
                     match (builtin_id, current) {
                         // A built-in style defined by the file (e.g. Excel's
@@ -1476,7 +1489,7 @@ impl Styles {
     /// Reconstructs the formatting of differential format `id`.
     pub fn dxf_style(&self, id: u32) -> Option<CellStyle> {
         let dxfs = self.sheet.dxfs.as_deref()?;
-        let dxf: sml::CT_Dxf = record_at(&dxfs.dxf, &dxfs.extra_children, id)?;
+        let dxf: sml::CT_Dxf = record_at(&dxfs.dxf, &dxfs.extra_children, id, &self.sheet.extra_attrs)?;
         let mut style = CellStyle::new();
         style.font = dxf.font.as_deref().map(Self::font_properties);
         style.fill = dxf.fill.as_deref().and_then(|f| fill_properties(f, true));
@@ -1753,6 +1766,39 @@ mod tests {
         let reparsed = Styles::from_stylesheet(sml::elements::STYLE_SHEET.parse(&xml).unwrap());
         assert_eq!(reparsed.cell_style(id).unwrap(), style);
         assert!(s.cell_style(StyleId(99)).is_none());
+    }
+
+    #[test]
+    fn alternate_content_records_follow_markup_compatibility_selection() {
+        // Choice 1 requires an ECMA-376 namespace (declared on the root):
+        // an ECMA-376 consumer selects it. Choice 2 requires an extension:
+        // the fallback is used. Choice 3 has no fallback: the wrapper still
+        // occupies its index and its first choice describes it.
+        let xml = r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:hs="urn:extension">
+          <fonts count="4"><font><sz val="11"/><name val="A"/></font>
+            <mc:AlternateContent><mc:Choice Requires="r"><font><b/><sz val="12"/><name val="A"/></font></mc:Choice>
+              <mc:Fallback><font><sz val="13"/><name val="A"/></font></mc:Fallback></mc:AlternateContent>
+            <mc:AlternateContent><mc:Choice Requires="hs"><font><sz val="14"/><name val="A"/></font></mc:Choice>
+              <mc:Fallback><font><sz val="15"/><name val="A"/></font></mc:Fallback></mc:AlternateContent>
+            <mc:AlternateContent><mc:Choice Requires="hs"><font><sz val="16"/><name val="A"/></font></mc:Choice></mc:AlternateContent>
+          </fonts>
+          <fills count="1"><fill><patternFill patternType="none"/></fill></fills>
+          <borders count="1"><border/></borders>
+          <cellXfs count="4"><xf fontId="0"/><xf fontId="1"/><xf fontId="2"/><xf fontId="3"/></cellXfs>
+        </styleSheet>"#;
+        let s = Styles::from_stylesheet(sml::elements::STYLE_SHEET.parse(xml).unwrap());
+        let size = |id: u32| s.cell_style(StyleId(id)).unwrap().font.unwrap().size;
+        assert_eq!(size(1), Some(12.0), "the ECMA choice is selected");
+        assert!(s.cell_style(StyleId(1)).unwrap().font.unwrap().bold);
+        assert_eq!(size(2), Some(15.0), "the fallback of an extension choice");
+        assert_eq!(
+            size(3),
+            Some(16.0),
+            "no fallback: the first choice keeps the slot"
+        );
     }
 
     #[test]

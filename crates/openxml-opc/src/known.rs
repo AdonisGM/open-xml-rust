@@ -394,6 +394,60 @@ pub mod content_types {
     }
 }
 
+/// Relationship types of Microsoft Office extension parts. Each value is the
+/// one Office writes, as found in Office-authored fixtures (the source is
+/// named on each constant and checked by tests of the document crates).
+pub mod ms_rel_types {
+    /// Word 2013 comment extensions (`w15:commentsEx`); `testComment.docx`.
+    pub const COMMENTS_EXTENDED: &str =
+        "http://schemas.microsoft.com/office/2011/relationships/commentsExtended";
+    /// Word 2013 people part (`w15:people`); SDK test file `Comment053.docx`.
+    pub const PEOPLE: &str = "http://schemas.microsoft.com/office/2011/relationships/people";
+    /// Word 2016 durable comment ids (`w16cid:commentsIds`); `testComment.docx`.
+    pub const COMMENTS_IDS: &str = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+    /// Word 2018 extensible comments (`w16cex:commentsExtensible`); `testComment.docx`.
+    pub const COMMENTS_EXTENSIBLE: &str =
+        "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+    /// Excel threaded comments of a worksheet; `64759.xlsx`.
+    pub const THREADED_COMMENT: &str =
+        "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment";
+    /// Excel persons (authors of threaded comments) of a workbook; `64759.xlsx`.
+    pub const PERSON: &str = "http://schemas.microsoft.com/office/2017/10/relationships/person";
+    /// Office 2016 chart (`cx:chartSpace`) from a document, sheet drawing or
+    /// slide; SDK test files `Of16-04.docx`, `Of16-03.pptx`.
+    pub const CHART_EX: &str = "http://schemas.microsoft.com/office/2014/relationships/chartEx";
+    /// Chart style part of a chart; `chartex.docx`.
+    pub const CHART_STYLE: &str = "http://schemas.microsoft.com/office/2011/relationships/chartStyle";
+    /// Chart color style part of a chart; `chartex.docx`.
+    pub const CHART_COLOR_STYLE: &str =
+        "http://schemas.microsoft.com/office/2011/relationships/chartColorStyle";
+}
+
+/// Content types of Microsoft Office extension parts (see [`ms_rel_types`]).
+pub mod ms_content_types {
+    /// `w15:commentsEx` part.
+    pub const WML_COMMENTS_EXTENDED: &str =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml";
+    /// `w15:people` part.
+    pub const WML_PEOPLE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml";
+    /// `w16cid:commentsIds` part.
+    pub const WML_COMMENTS_IDS: &str =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml";
+    /// `w16cex:commentsExtensible` part.
+    pub const WML_COMMENTS_EXTENSIBLE: &str =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml";
+    /// Excel threaded comments part.
+    pub const SML_THREADED_COMMENTS: &str = "application/vnd.ms-excel.threadedcomments+xml";
+    /// Excel persons part.
+    pub const SML_PERSON: &str = "application/vnd.ms-excel.person+xml";
+    /// Office 2016 chart part (`cx:chartSpace`).
+    pub const CHART_EX: &str = "application/vnd.ms-office.chartex+xml";
+    /// Chart style part.
+    pub const CHART_STYLE: &str = "application/vnd.ms-office.chartstyle+xml";
+    /// Chart color style part.
+    pub const CHART_COLOR_STYLE: &str = "application/vnd.ms-office.chartcolorstyle+xml";
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

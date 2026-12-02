@@ -9,6 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+openxml-core = { workspace = true }
 openxml-opc = { workspace = true }
 openxml-xml = { workspace = true }
 

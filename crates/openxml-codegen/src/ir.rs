@@ -111,6 +111,9 @@ pub enum ValueType {
 pub struct Crate {
     /// Modules (one per schema file).
     pub modules: Vec<Module>,
+    /// `prefix:local` names that extension schemas declare locally with
+    /// different types; they get no element definition.
+    pub ambiguous_extension_elements: Vec<String>,
 }
 
 /// A generated module.
@@ -132,6 +135,41 @@ pub struct Module {
     pub enums: Vec<ChoiceEnum>,
     /// Global elements.
     pub globals: Vec<GlobalElement>,
+    /// Global elements with a simple type (extension namespaces), accessed
+    /// through `SimpleElementDef`.
+    pub simple_globals: Vec<SimpleGlobal>,
+    /// Attribute descriptors: global attributes, and for extension
+    /// namespaces the qualified attributes of global attribute groups.
+    pub attributes: Vec<GlobalAttribute>,
+}
+
+/// A global element with a simple type.
+#[derive(Debug, Clone)]
+pub struct SimpleGlobal {
+    /// Constant name.
+    pub const_name: String,
+    /// Local name.
+    pub local: String,
+    /// Value type.
+    pub ty: ValueType,
+    /// Documentation lines.
+    pub doc: Vec<String>,
+}
+
+/// An attribute accessed through an `AttrDef` descriptor (it is not a field
+/// of the types it appears on, e.g. `w14:paraId` on `w:p`).
+#[derive(Debug, Clone)]
+pub struct GlobalAttribute {
+    /// Constant name.
+    pub const_name: String,
+    /// `Ns` identifier of the attribute name.
+    pub ns: String,
+    /// Local name.
+    pub local: String,
+    /// Value type.
+    pub ty: ValueType,
+    /// Documentation lines.
+    pub doc: Vec<String>,
 }
 
 /// A generated simple type.

@@ -96,6 +96,39 @@ impl Default for Package {
     }
 }
 
+/// The first bytes of an OLE compound file.
+pub(crate) const OLE_MAGIC: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+/// Whether `bytes` are an encrypted package ([MS-OFFCRYPTO]): an OLE
+/// compound file with an `EncryptionInfo` stream, rather than a ZIP package
+/// or a binary Office document.
+///
+/// ```
+/// assert!(!openxml_opc::is_encrypted(b"PK\x03\x04"));
+/// ```
+pub fn is_encrypted(bytes: &[u8]) -> bool {
+    if !bytes.starts_with(&OLE_MAGIC) {
+        return false;
+    }
+    // Directory entries hold their names in UTF-16LE.
+    let name: Vec<u8> = "EncryptionInfo"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    bytes.windows(name.len()).any(|w| w == name)
+}
+
+fn read_up_to(reader: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match reader.read(&mut buf[filled..])? {
+            0 => break,
+            n => filled += n,
+        }
+    }
+    Ok(filled)
+}
+
 impl Package {
     /// Creates an empty package.
     pub fn new() -> Self {
@@ -103,7 +136,22 @@ impl Package {
     }
 
     /// Reads a package from a seekable reader.
-    pub fn open<R: Read + Seek>(reader: R) -> Result<Self> {
+    pub fn open<R: Read + Seek>(mut reader: R) -> Result<Self> {
+        let mut magic = [0u8; 8];
+        let start = reader.stream_position()?;
+        let read = read_up_to(&mut reader, &mut magic)?;
+        if magic[..read] == OLE_MAGIC {
+            // Not a ZIP container: tell an encrypted package from a binary
+            // document.
+            let mut rest = magic.to_vec();
+            reader.read_to_end(&mut rest)?;
+            return Err(if is_encrypted(&rest) {
+                Error::Encrypted
+            } else {
+                Error::CompoundFile
+            });
+        }
+        reader.seek(std::io::SeekFrom::Start(start))?;
         let mut zip = zip::ZipArchive::new(reader)?;
         let mut content_types = None;
         let mut items: Vec<(String, Vec<u8>)> = Vec::with_capacity(zip.len());
@@ -476,6 +524,34 @@ mod tests {
         pkg.add_external_relationship(Some(&doc), rel_types::HYPERLINK, "https://example.com")
             .unwrap();
         pkg
+    }
+
+    #[test]
+    fn parts_change_in_place() {
+        let mut pkg = sample();
+        let doc = pn("/word/document.xml");
+        let part = pkg.part_mut(&doc).unwrap();
+        part.set_data(b"<w:document></w:document>".to_vec());
+        let id = part
+            .relationships_mut()
+            .add(rel_types::IMAGE, "media/image2.png", TargetMode::Internal);
+        let reopened = Package::from_bytes(&pkg.to_bytes().unwrap()).unwrap();
+        let part = reopened.part(&doc).unwrap();
+        assert_eq!(part.data(), b"<w:document></w:document>");
+        assert_eq!(part.relationships().get(&id).unwrap().target, "media/image2.png");
+    }
+
+    #[test]
+    fn compound_files_are_told_apart_from_packages() {
+        let mut ole = OLE_MAGIC.to_vec();
+        ole.extend([0; 100]);
+        assert!(!is_encrypted(&ole));
+        assert!(matches!(Package::from_bytes(&ole), Err(Error::CompoundFile)));
+        ole.extend("EncryptionInfo".encode_utf16().flat_map(u16::to_le_bytes));
+        assert!(is_encrypted(&ole));
+        assert!(matches!(Package::from_bytes(&ole), Err(Error::Encrypted)));
+        // Shorter than the magic number: not a ZIP container either.
+        assert!(matches!(Package::from_bytes(&OLE_MAGIC[..4]), Err(Error::Zip(_))));
     }
 
     #[test]
