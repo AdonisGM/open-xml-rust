@@ -30,12 +30,15 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Install xmllint
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils
+      - name: Install xmllint, and lxml and cryptography for the signature checker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxml2-utils python3-lxml python3-cryptography
       - name: scripts/check.sh
         run: scripts/check.sh
         env:
           OPENXML_REQUIRE_XMLLINT: "1"
+          OPENXML_REQUIRE_PYTHON_CRYPTO: "1"
 
   coverage:
     name: Coverage floors

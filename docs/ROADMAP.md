@@ -339,7 +339,7 @@ next to existing ones.
 |-------|--------|
 | Our verifier accepts our signatures (new Word, Excel, PowerPoint files; Office files signed a second time) | yes |
 | Signed parts equal Office's own signature's (Office 2010 Word, Excel, PowerPoint; PowerPoint 2016) | identical sets |
-| An independent checker (Python: lxml Canonical XML, `cryptography` RSA and X.509, the relationship transform written from the specification) | our 6 signatures pass; it also passes 10 of the 12 Office signatures (the other two trip lxml's subtree canonicalization and the DigestInfo without NULL) |
+| An independent checker, `tools/verify_opc_signatures.py` (Python: lxml for Canonical XML, `cryptography` for X.509, PKCS #1 and the relationship transform written from the specifications) | all 14 Office signatures of Apache POI's set and all of ours pass; tampering is caught. It runs in `check.sh` on the files the Rust tests sign (CI installs lxml and cryptography and sets `OPENXML_REQUIRE_PYTHON_CRYPTO=1`; elsewhere it is skipped without them) |
 | Editing after signing | reported as invalid |
 | Our signed files opened by Office | not checked: samples kept in `target/office-samples` |
 
